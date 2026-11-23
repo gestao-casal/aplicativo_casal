@@ -6,7 +6,7 @@
 <title>Minhas Viagens</title>
 <link rel="stylesheet" href="style.css">
 <style>
-  /* Adicionando um estilo para a barra de progresso do orçamento */
+  /* Barra de progresso do orçamento */
   .progress-container { background: #e5e7eb; border-radius: 10px; height: 12px; width: 100%; overflow: hidden; margin-top: 5px; }
   .progress-bar { height: 100%; transition: width 0.3s; }
   .progress-ok { background: #16a34a; }
@@ -48,16 +48,36 @@
         <button class="btn btn-secondary" onclick="fecharDetalhes()">Fechar Agenda</button>
       </div>
 
-      <!-- NOVO: RESUMO DO ORÇAMENTO -->
+      <!-- RESUMO DO ORÇAMENTO E FILTROS -->
       <div style="background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+        
+        <!-- Filtros de Gastos -->
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 15px; margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 15px;">
           <div>
-            <span style="font-size: 0.85rem; color: #666; display: block;">Orçamento Definido</span>
+            <span style="font-size: 0.85rem; color: #666; display: block; margin-bottom: 5px;">Orçamento Total</span>
             <strong id="viewOrcamento" style="font-size: 1.2rem; color: #4f46e5;">R$ 0,00</strong>
           </div>
-          <div style="text-align: right;">
-            <span style="font-size: 0.85rem; color: #666; display: block;">Custo Real (Agenda + Gastos)</span>
-            <strong id="viewCustoReal" style="font-size: 1.2rem; color: #dc2626;">R$ 0,00</strong>
+          
+          <div style="border-left: 1px solid #eee; padding-left: 15px;">
+            <span style="font-size: 0.85rem; color: #16a34a; display: block; margin-bottom: 5px; font-weight: 600;">✅ Gasto Concluído</span>
+            <strong id="viewGastoConcluido" style="font-size: 1.2rem; color: #16a34a;">R$ 0,00</strong>
+          </div>
+          
+          <div style="border-left: 1px solid #eee; padding-left: 15px;">
+            <span style="font-size: 0.85rem; color: #f59e0b; display: block; margin-bottom: 5px; font-weight: 600;">⏳ Gasto Pendente</span>
+            <strong id="viewGastoPendente" style="font-size: 1.2rem; color: #f59e0b;">R$ 0,00</strong>
+          </div>
+
+          <div style="border-left: 1px solid #eee; padding-left: 15px;">
+            <span style="font-size: 0.85rem; color: #0284c7; display: block; margin-bottom: 5px; font-weight: 600;">💰 Economia Total</span>
+            <strong id="viewEconomia" style="font-size: 1.2rem; color: #0284c7;">R$ 0,00</strong>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+          <div>
+             <span style="font-size: 0.85rem; color: #666; display: block;">Custo Real Total (Agenda + Gastos)</span>
+             <strong id="viewCustoReal" style="font-size: 1.2rem; color: #dc2626;">R$ 0,00</strong>
           </div>
         </div>
         
@@ -118,7 +138,6 @@
         <div class="field"><label>Data de Ida</label><input type="date" id="dataIda" required></div>
         <div class="field"><label>Data de Volta</label><input type="date" id="dataVolta" required></div>
         
-        <!-- NOVO: CAMPO DE ORÇAMENTO -->
         <div class="field">
           <label>Orçamento da Viagem (R$)</label>
           <input type="text" id="orcamentoFerias" placeholder="Ex: 5000,00" oninput="formatarMoedaInput(this)">
@@ -167,6 +186,11 @@
           <div style="flex: 1;">
             <label>Valor por Pessoa (R$)</label>
             <input type="number" step="0.01" id="valor_por_pessoa" value="0.00" required>
+          </div>
+          <!-- NOVO CAMPO DE DESCONTO -->
+          <div style="flex: 1;">
+            <label>Desconto (R$)</label>
+            <input type="number" step="0.01" id="desconto_evento" value="0.00" placeholder="0.00">
           </div>
         </div>
         
@@ -246,15 +270,19 @@
     todasFeriasConcluidas = data.filter(f => f.concluida);
     
     for (const f of data) {
-      const { data: evs } = await db.from('eventos').select('valor, gastos_extras').eq('ferias_id', f.id);
+      const { data: evs } = await db.from('eventos').select('valor, desconto, gastos_extras').eq('ferias_id', f.id);
       const { data: gts } = await db.from('gastos_avulsos').select('valor').eq('ferias_id', f.id);
       
       let total = 0;
       if (evs) evs.forEach(ev => {
-        total += Number(ev.valor || 0);
+        let valorEvento = Number(ev.valor || 0);
+        // Subtrai o desconto do evento no total geral
+        valorEvento -= Number(ev.desconto || 0);
+        
         if (Array.isArray(ev.gastos_extras)) {
-          ev.gastos_extras.forEach(g => total += Number(g.valor || 0));
+          ev.gastos_extras.forEach(g => valorEvento += Number(g.valor || 0));
         }
+        total += Math.max(valorEvento, 0); // Garante que não fique negativo
       });
       if (gts) gts.forEach(g => total += Number(g.valor || 0));
       
@@ -306,7 +334,6 @@
               📅 ${dtIda} a ${dtVolta}
             </div>
             
-            <!-- NOVO: CUSTO E ORÇAMENTO NO CARD -->
             <div class="viagem-financeiro" style="flex-direction: column; align-items: flex-start; gap: 5px;">
               <div style="display: flex; justify-content: space-between; width: 100%;">
                 <span>Orçamento:</span>
@@ -417,6 +444,8 @@
           if (Array.isArray(evento.gastos_extras)) {
             valorTotal += evento.gastos_extras.reduce((acc, g) => acc + (Number(g.valor) || 0), 0);
           }
+          valorTotal -= Number(evento.desconto || 0); // Abate o desconto
+          
           let classeCor = valorTotal > 0 ? 'pago' : 'gratuito';
           if (evento.concluido) classeCor += ' concluido';
           tbodyHtml += `<td class="evento-cell" onclick="abrirModalEvento('${dataStr}', '${horaStr}', ${evento.id})" title="${evento.nome_atracao}"><div class="evento-texto ${classeCor}">${evento.nome_atracao}</div></td>`;
@@ -443,10 +472,14 @@
       listaAtracoes.innerHTML = '<li style="color:#888;">Nenhuma atração pendente.</li>';
     } else {
       eventosPendentes.forEach(ev => {
-        let valorTotal = (Number(ev.quantidade_pessoas) || 1) * (Number(ev.valor_por_pessoa) || 0);
+        let valorBase = (Number(ev.quantidade_pessoas) || 1) * (Number(ev.valor_por_pessoa) || 0);
+        let gastosExtrasValor = 0;
         if (Array.isArray(ev.gastos_extras)) {
-          valorTotal += ev.gastos_extras.reduce((acc, g) => acc + (Number(g.valor) || 0), 0);
+          gastosExtrasValor = ev.gastos_extras.reduce((acc, g) => acc + (Number(g.valor) || 0), 0);
         }
+        let valorTotal = valorBase + gastosExtrasValor - Number(ev.desconto || 0);
+        valorTotal = Math.max(valorTotal, 0);
+
         const isPago = valorTotal > 0;
         const dataFormatada = new Date(ev.data + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
         const horaFormatada = ev.hora_inicio.substring(0, 5);
@@ -479,14 +512,20 @@
         });
       }
       
-      const valorTotal = valorBase + gastosExtrasValor;
+      const desconto = Number(ev.desconto || 0);
+      if (desconto > 0) {
+        detalhesExtras += `<div style="color:#0284c7; font-weight: bold;">- Desconto: R$ ${desconto.toFixed(2).replace('.', ',')}</div>`;
+      }
 
-      if (valorTotal > 0) {
+      let valorTotal = valorBase + gastosExtrasValor - desconto;
+      valorTotal = Math.max(valorTotal, 0);
+
+      if (valorTotal > 0 || desconto > 0) {
         totalGeral += valorTotal;
         listaFinanceiro.innerHTML += `
           <div class="fin-item">
             <div class="fin-item-left">
-              <div class="fin-item-title">${ev.nome_atracao}</div>
+              <div class="fin-item-title">${ev.nome_atracao} ${ev.concluido ? '<span style="font-size:10px; color:#16a34a;">(Concluído)</span>' : ''}</div>
               ${detalhesExtras ? `<div class="fin-item-details">${detalhesExtras}</div>` : ''}
             </div>
             <div class="fin-item-val">R$ ${valorTotal.toFixed(2).replace('.', ',')}</div>
@@ -518,25 +557,62 @@
       totalBox.style.display = 'none';
     }
 
-    // NOVO: LÓGICA DO ORÇAMENTO NA AGENDA
+    // ==========================================
+    // LÓGICA DO ORÇAMENTO E FILTROS DE GASTOS
+    // ==========================================
+    let totalConcluido = 0;
+    let totalPendente = 0;
+    let economiaTotal = 0;
+
+    eventosUnicos.forEach(ev => {
+      const valorBase = (Number(ev.quantidade_pessoas) || 1) * (Number(ev.valor_por_pessoa) || 0);
+      let gastosExtrasValor = 0;
+      if (Array.isArray(ev.gastos_extras)) {
+        gastosExtrasValor = ev.gastos_extras.reduce((acc, g) => acc + (Number(g.valor) || 0), 0);
+      }
+      
+      const desconto = Number(ev.desconto || 0);
+      economiaTotal += desconto; // Soma a economia
+
+      let valorTotalEvento = (valorBase + gastosExtrasValor) - desconto;
+      valorTotalEvento = Math.max(valorTotalEvento, 0);
+
+      if (ev.concluido) {
+        totalConcluido += valorTotalEvento;
+      } else {
+        totalPendente += valorTotalEvento;
+      }
+    });
+
+    // Gastos avulsos contam como "Concluído" pois já foram pagos
+    todosGastosAvulsos.forEach(g => {
+      totalConcluido += Number(g.valor);
+    });
+
+    const totalGeralCalculado = totalConcluido + totalPendente;
+    
     const orcamento = feriasAtual.orcamento || 0;
     const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+    // Atualiza os campos visuais
     document.getElementById('viewOrcamento').textContent = fmt(orcamento);
-    document.getElementById('viewCustoReal').textContent = fmt(totalGeral);
+    document.getElementById('viewGastoConcluido').textContent = fmt(totalConcluido);
+    document.getElementById('viewGastoPendente').textContent = fmt(totalPendente);
+    document.getElementById('viewEconomia').textContent = fmt(economiaTotal);
+    document.getElementById('viewCustoReal').textContent = fmt(totalGeralCalculado);
 
     const barra = document.getElementById('barraOrcamento');
     const statusTxt = document.getElementById('statusOrcamento');
     const saldoTxt = document.getElementById('saldoOrcamento');
 
     if (orcamento > 0) {
-      let porcentagem = (totalGeral / orcamento) * 100;
+      let porcentagem = (totalGeralCalculado / orcamento) * 100;
       if (porcentagem > 100) porcentagem = 100; // Trava a barra em 100%
 
       barra.style.width = `${porcentagem}%`;
       barra.className = 'progress-bar ' + (porcentagem < 80 ? 'progress-ok' : (porcentagem <= 100 ? 'progress-warning' : 'progress-danger'));
 
-      const saldo = orcamento - totalGeral;
+      const saldo = orcamento - totalGeralCalculado;
       if (saldo < 0) {
         statusTxt.textContent = 'Orçamento Estourado!';
         statusTxt.style.color = '#dc2626';
@@ -573,7 +649,6 @@
         document.getElementById('horaInicioFerias').value = f.hora_inicio || '05:00';
         document.getElementById('horaFimFerias').value = f.hora_fim || '23:00';
         
-        // NOVO: Preenche o orçamento
         if (f.orcamento) {
           document.getElementById('orcamentoFerias').value = formatarMoedaRetorno(f.orcamento);
         }
@@ -594,7 +669,6 @@
     e.preventDefault();
     const id = document.getElementById('feriasEditId').value;
     
-    // NOVO: Pega o orçamento
     const orcamentoStr = document.getElementById('orcamentoFerias').value;
     const orcamento = desformatarMoeda(orcamentoStr);
 
@@ -604,7 +678,7 @@
       data_volta: document.getElementById('dataVolta').value,
       hora_inicio: document.getElementById('horaInicioFerias').value,
       hora_fim: document.getElementById('horaFimFerias').value,
-      orcamento: orcamento, // NOVO
+      orcamento: orcamento,
       user_id: window.currentUser.id
     };
     
@@ -636,7 +710,6 @@
     if (id) { closeModal('modalFerias'); excluirFerias(id, nome); }
   }
 
-  // MODAL ATRAÇÃO
   function adicionarCampoGasto(descricao = '', valor = '') {
     const container = document.getElementById('listaGastosAtracao');
     const div = document.createElement('div');
@@ -674,6 +747,7 @@
         document.getElementById('observacoes').value = evento.observacoes || '';
         document.getElementById('quantidade_pessoas').value = evento.quantidade_pessoas || 1;
         document.getElementById('valor_por_pessoa').value = evento.valor_por_pessoa || 0;
+        document.getElementById('desconto_evento').value = evento.desconto || 0;
         document.getElementById('horaInicio').value = evento.hora_inicio;
         
         if (Array.isArray(evento.gastos_extras) && evento.gastos_extras.length > 0) {
@@ -693,6 +767,7 @@
       btnConcluir.style.display = 'none';
       document.getElementById('quantidade_pessoas').value = 1;
       document.getElementById('valor_por_pessoa').value = 0;
+      document.getElementById('desconto_evento').value = 0;
     }
     openModal('modalEvento');
   }
@@ -704,6 +779,7 @@
     
     const qtd = Number(document.getElementById('quantidade_pessoas').value);
     const valorUnit = Number(document.getElementById('valor_por_pessoa').value);
+    const desconto = Number(document.getElementById('desconto_evento').value) || 0;
 
     const gastosExtras = [];
     document.querySelectorAll('.gasto-item').forEach(item => {
@@ -722,6 +798,7 @@
       quantidade_pessoas: qtd,
       valor_por_pessoa: valorUnit,
       valor: qtd * valorUnit,
+      desconto: desconto, // NOVO
       gastos_extras: gastosExtras
     };
 
