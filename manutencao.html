@@ -65,6 +65,10 @@
   
   .btn-delete { background: #dc2626; color: #fff; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; display: none; transition: background 0.2s; }
   .btn-delete:hover { background: #b91c1c; }
+
+  /* NOVO: Botão de editar agendamento */
+  .btn-edit-schedule { background: #f59e0b; color: #fff; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; display: none; transition: background 0.2s; margin-right: 10px; }
+  .btn-edit-schedule:hover { background: #d97706; }
 </style>
 </head>
 <body data-page="manutencao">
@@ -208,8 +212,9 @@
         </div>
 
         <div class="modal-footer-actions">
-          <div>
+          <div style="display: flex; gap: 10px; align-items: center;">
             <button type="button" class="btn-delete" id="btnExcluirManut" onclick="excluirManutencao()">Excluir</button>
+            <button type="button" class="btn-edit-schedule" id="btnEditarAgendamento" onclick="editarAgendamento()">✏️ Editar Agendamento</button>
           </div>
           <div style="display: flex; gap: 10px;">
             <button type="button" class="btn-cancel" onclick="closeModal('modalManutencao')">Cancelar</button>
@@ -244,6 +249,7 @@
   let veiculos = [];
   let tipos = [];
   let manutencoes = [];
+  let modoEdicaoAgendamento = false; // NOVO: controla se estamos editando um agendamento
 
   function formatarMoeda(input) {
     let v = input.value.replace(/\D/g, '');
@@ -333,8 +339,9 @@
     document.getElementById('manutencaoForm').reset();
     document.getElementById('manutId').value = id || '';
     document.getElementById('btnExcluirManut').style.display = id ? 'block' : 'none';
-    
-    // Elementos para manipular a visibilidade
+    document.getElementById('btnEditarAgendamento').style.display = 'none';
+    modoEdicaoAgendamento = false;
+
     const campoData = document.getElementById('campoData');
     const secaoFinanceiro = document.getElementById('secaoFinanceiro');
     const secaoProxManut = document.getElementById('secaoProxManut');
@@ -347,7 +354,6 @@
       const m = manutencoes.find(x => String(x.id) === String(id));
       if (m) {
         isPendente = (m.status === 'pendente');
-        document.getElementById('modalTitle').textContent = isPendente ? 'Concluir Manutenção' : 'Editar Serviço';
         document.getElementById('manutStatus').value = m.status;
         
         document.getElementById('manutVeiculo').value = m.veiculo_id;
@@ -355,7 +361,7 @@
         document.getElementById('manutDesc').value = m.descricao;
         document.getElementById('manutKm').value = m.km_manutencao;
         
-        if (!isPendente && m.data_manutencao) {
+        if (m.data_manutencao) {
           document.getElementById('manutData').value = m.data_manutencao;
         }
         
@@ -364,8 +370,20 @@
         document.getElementById('manutOficina').value = m.oficina || '';
         document.getElementById('manutLembrete').checked = m.lembrete || false;
         
-        // Aqui está a correção: se for pendente, limpa o campo prox_km para você digitar o novo
+        // Se for pendente, limpa o campo prox_km para você digitar o novo
         document.getElementById('manutProxKm').value = isPendente ? '' : (m.prox_km || '');
+
+        // Se for pendente, abre em modo de conclusão e mostra botão de editar agendamento
+        if (isPendente) {
+          document.getElementById('modalTitle').textContent = 'Concluir Manutenção';
+          document.getElementById('btnEditarAgendamento').style.display = 'block';
+          // Força a exibição dos campos de conclusão
+          isPendente = false; // tratamos como concluído para exibição
+          // Mas mantemos o status original no hidden
+          document.getElementById('manutStatus').value = 'pendente';
+        } else {
+          document.getElementById('modalTitle').textContent = 'Editar Serviço';
+        }
       }
     } else {
       document.getElementById('modalTitle').textContent = isPendente ? 'Agendar Manutenção' : 'Registrar Serviço';
@@ -375,6 +393,7 @@
 
     // Lógica de Exibição dos Campos
     if (isPendente) {
+      // Modo agendamento (criação ou edição de agendamento)
       campoData.style.display = 'none';
       document.getElementById('manutData').required = false;
       
@@ -382,22 +401,65 @@
       document.getElementById('manutPeca').required = false;
       document.getElementById('manutMao').required = false;
       
-      secaoProxManut.style.display = 'none'; // Esconde "Próxima Manutenção" no agendamento
+      secaoProxManut.style.display = 'none';
       
       labelKm.textContent = 'Quilometragem Alvo (Lembrete) *';
     } else {
+      // Modo conclusão/edição de serviço concluído
       campoData.style.display = 'block';
       document.getElementById('manutData').required = true;
       
       secaoFinanceiro.style.display = 'block';
       
-      secaoProxManut.style.display = 'block'; // Mostra "Próxima Manutenção" na conclusão
+      secaoProxManut.style.display = 'block';
       
       labelKm.textContent = 'Quilometragem da Manutenção *';
       labelProxKm.textContent = 'Agendar Próxima Quilometragem (Opcional)';
     }
     
     openModal('modalManutencao');
+  }
+
+  // NOVO: Função para editar o agendamento (volta ao modo pendente)
+  function editarAgendamento() {
+    modoEdicaoAgendamento = true;
+    const id = document.getElementById('manutId').value;
+    const m = manutencoes.find(x => String(x.id) === String(id));
+    
+    if (!m) return;
+
+    // Restaura os valores originais do agendamento
+    document.getElementById('manutStatus').value = 'pendente';
+    document.getElementById('manutKm').value = m.km_manutencao;
+    document.getElementById('manutData').value = m.data_manutencao || '';
+    
+    // Limpa campos financeiros e de próxima manutenção
+    document.getElementById('manutPeca').value = '';
+    document.getElementById('manutMao').value = '';
+    document.getElementById('manutOficina').value = '';
+    document.getElementById('manutProxKm').value = '';
+    document.getElementById('manutLembrete').checked = m.lembrete || false;
+
+    // Altera o título e esconde botão de editar
+    document.getElementById('modalTitle').textContent = 'Editar Agendamento';
+    document.getElementById('btnEditarAgendamento').style.display = 'none';
+
+    // Ajusta visibilidade dos campos para modo agendamento
+    const campoData = document.getElementById('campoData');
+    const secaoFinanceiro = document.getElementById('secaoFinanceiro');
+    const secaoProxManut = document.getElementById('secaoProxManut');
+    const labelKm = document.getElementById('labelKm');
+
+    campoData.style.display = 'none';
+    document.getElementById('manutData').required = false;
+    
+    secaoFinanceiro.style.display = 'none';
+    document.getElementById('manutPeca').required = false;
+    document.getElementById('manutMao').required = false;
+    
+    secaoProxManut.style.display = 'none';
+    
+    labelKm.textContent = 'Quilometragem Alvo (Lembrete) *';
   }
 
   function formatarMoedaRetorno(val) {
@@ -447,25 +509,24 @@
           veiculo_id: payload.veiculo_id,
           tipo_id: payload.tipo_id,
           descricao: payload.descricao,
-          km_manutencao: payload.prox_km, // Usa a nova KM como alvo
-          data_manutencao: new Date().toISOString().split('T')[0], // Data de hoje como criação
+          km_manutencao: payload.prox_km,
+          data_manutencao: new Date().toISOString().split('T')[0],
           status: 'pendente',
           lembrete: payload.lembrete
         };
         await db.from('gestao_casal_manutencoes').insert([proxima]);
       }
     } else {
-      // CRIANDO UM NOVO (Agendamento ou Serviço direto)
+      // CRIANDO UM NOVO (Agendamento ou Serviço direto) OU EDITANDO AGENDAMENTO
       payload.status = statusAtual;
       
-      // Se estiver criando um serviço direto, e preencheu a próxima
       let criarProxima = false;
       
       if (id) {
         await db.from('gestao_casal_manutencoes').update(payload).eq('id', id);
       } else {
         await db.from('gestao_casal_manutencoes').insert([payload]);
-        if (payload.prox_km) criarProxima = true;
+        if (payload.prox_km && !isPendente) criarProxima = true;
       }
 
       if (criarProxima) {

@@ -3,7 +3,7 @@
   "appName": "Gestao Casal",
   "url": "",
   "packageId": "com.seuapp.gestaocasal",
-  "version": "1.0.5",
+  "version": "1.0.9",
   "mode": "standalone",
   "orientation": "default",
   "minSdkVersion": 24,
