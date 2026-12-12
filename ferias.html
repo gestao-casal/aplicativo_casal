@@ -11,7 +11,7 @@
   .progress-ok { background: #16a34a; }
   .progress-warning { background: #f59e0b; }
   .progress-danger { background: #dc2626; }
-  
+
   .budget-info { font-size: 0.8rem; color: #6b7280; margin-top: 5px; display: flex; justify-content: space-between; }
 
   .resumo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 20px; border-bottom: 1px solid #eee; padding-bottom: 15px; }
@@ -24,7 +24,7 @@
   }
   .resumo-header-box div span { font-size: 0.85rem; opacity: 0.9; text-transform: uppercase; }
   .resumo-header-box div strong { display: block; font-size: 2rem; font-weight: 900; margin-top: 5px; }
-  
+
   .resumo-destaques { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
   .destaque-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 15px; display: flex; align-items: flex-start; gap: 12px; }
   .destaque-icon { font-size: 1.5rem; background: #f1f5f9; padding: 8px; border-radius: 8px; }
@@ -52,7 +52,7 @@
   .resumo-grid { grid-template-columns: 1fr 1fr; gap: 20px; }
   .resumo-item.border-left { border-left: none; padding-left: 0; }
   .resumo-item { border-bottom: 1px dashed #eee; padding-bottom: 10px; }
-  
+
   /* Correção do formulário */
   .form-row-responsive {
     flex-direction: column !important;
@@ -105,9 +105,12 @@
     <div class="viagens-grid" id="viagensGrid"></div>
 
     <div id="detalhesViagem" style="display: none;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
         <h2 id="nomeViagemSelecionada" style="margin: 0; color: #1a1f2b;"></h2>
-        <button class="btn btn-secondary" onclick="fecharDetalhes()">Fechar Agenda</button>
+        <div style="display: flex; gap: 10px;">
+          <button class="btn btn-primary" onclick="gerarPDFItinerario()">📄 Gerar PDF do Itinerário</button>
+          <button class="btn btn-secondary" onclick="fecharDetalhes()">Fechar Agenda</button>
+        </div>
       </div>
 
       <div style="background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 20px;">
@@ -136,7 +139,7 @@
              <strong id="viewCustoReal" style="font-size: 1.2rem; color: #dc2626;">R$ 0,00</strong>
           </div>
         </div>
-        
+
         <div class="progress-container">
           <div class="progress-bar progress-ok" id="barraOrcamento" style="width: 0%;"></div>
         </div>
@@ -158,11 +161,11 @@
           <h3>Atrações Pendentes</h3>
           <ul class="atracao-list" id="listaAtracoes"></ul>
         </div>
-        
+
         <div>
           <h3>Financeiro</h3>
           <div id="listaFinanceiro"></div>
-          
+
           <div style="display: flex; gap: 10px; margin-top: 15px;">
             <button class="btn btn-secondary" style="flex: 1;" onclick="abrirModalGastoAvulso()">+ Novo Gasto Avulso</button>
             <button class="btn btn-secondary" style="flex: 1; background: #e2e8f0; color: #333;" onclick="abrirModalGerenciarGastosAvulsos()">⚙️ Gerenciar</button>
@@ -198,7 +201,7 @@
         <div class="field"><label>Nome da Viagem</label><input type="text" id="nomeFerias" required></div>
         <div class="field"><label>Data de Ida</label><input type="date" id="dataIda" required></div>
         <div class="field"><label>Data de Volta</label><input type="date" id="dataVolta" required></div>
-        
+
         <div class="field" style="display: flex; gap: 10px;">
           <div style="flex: 2;">
             <label>Orçamento (Moeda da Viagem)</label>
@@ -250,7 +253,7 @@
           <label>Nome da Atração</label>
           <input type="text" id="nomeAtracao" required>
         </div>
-        
+
         <div class="field">
           <label>Categoria</label>
           <select id="categoriaEvento">
@@ -260,7 +263,7 @@
 
         <div class="field"><label>Endereço</label><input type="text" id="endereco"></div>
         <div class="field"><label>Observações</label><textarea id="observacoes" placeholder="Detalhes..."></textarea></div>
-        
+
         <div class="field form-row-responsive" style="display: flex; gap: 10px; align-items: flex-end;">
           <div style="flex: 1;">
             <label>Qtd. Pessoas</label>
@@ -282,7 +285,7 @@
         <div id="displayValorCalculado" style="font-size: 0.85rem; color: #16a34a; font-weight: bold; margin-top: -5px; margin-bottom: 15px; display: none;">
           Valor unitário: R$ 0,00
         </div>
-        
+
         <div class="field">
           <label>Desconto Total (R$)</label>
           <input type="number" step="0.01" id="desconto_evento" value="0.00" placeholder="0.00">
@@ -366,6 +369,8 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="app.js"></script>
 <script>
   let todasFerias = [];
@@ -422,7 +427,7 @@
   function renderizarSelectCategorias() {
     const select = document.getElementById('categoriaEvento');
     if (!select) return;
-    select.innerHTML = '<option value="">Sem categoria</option>' + 
+    select.innerHTML = '<option value="">Sem categoria</option>' +
       categoriasViagem.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
   }
 
@@ -550,17 +555,18 @@
   // ==========================================
   // CARREGAMENTO DE FÉRIAS E AGENDA
   // ==========================================
-  async function carregarFerias() {
-    const { data, error } = await db.from('ferias').select('*').eq('user_id', window.currentUser.id).order('data_ida');
+    async function carregarFerias() {
+    const { data, error } = await db.from('ferias').select('*').eq('user_id', window.currentUser.id).order('data_ida', { ascending: false });
+
     if (error) return console.error('Erro:', error);
-    
+
     todasFerias = data.filter(f => !f.concluida);
     todasFeriasConcluidas = data.filter(f => f.concluida);
-    
+
     for (const f of data) {
       const { data: evs } = await db.from('eventos').select('valor, desconto, gastos_extras').eq('ferias_id', f.id);
       const { data: gts } = await db.from('gastos_avulsos').select('valor').eq('ferias_id', f.id);
-      
+
       let total = 0;
       if (evs) evs.forEach(ev => {
         let valorEvento = Number(ev.valor || 0) - Number(ev.desconto || 0);
@@ -570,7 +576,7 @@
         total += Math.max(valorEvento, 0);
       });
       if (gts) gts.forEach(g => total += Number(g.valor || 0));
-      
+
       f._total = total;
       f.moeda = f.moeda || 'BRL';
     }
@@ -588,7 +594,7 @@
   function renderViagens() {
     const grid = document.getElementById('viagensGrid');
     const lista = abaAtual === 'atuais' ? todasFerias : todasFeriasConcluidas;
-    
+
     if (lista.length === 0) {
       grid.innerHTML = `<p style="color: #666; text-align: center; width: 100%;">Nenhuma viagem ${abaAtual === 'atuais' ? 'atual' : 'concluída'} encontrada.</p>`;
       return;
@@ -604,8 +610,8 @@
       const formatadoOrcamento = orcamento > 0 ? formatarDinheiro(orcamento, moeda) : 'Não definido';
       const isConcluida = f.concluida;
       const cardClass = isConcluida ? 'viagem-card concluida' : 'viagem-card';
-      
-      const btnAcao = isConcluida 
+
+      const btnAcao = isConcluida
         ? `<button class="btn-card btn-card-outline" onclick="desmarcarConcluida('${f.id}')" style="width: 100%;">🔄 Reabrir Viagem</button>`
         : `<button class="btn-card btn-card-success" onclick="marcarConcluida('${f.id}')" style="width: 100%;">✅ Concluir Viagem</button>`;
 
@@ -663,7 +669,7 @@
     const { data, error } = await db.from('eventos').select(`*, categorias_viagem (nome)`).eq('ferias_id', feriasId).order('hora_inicio');
     if (error) return console.error('Erro:', error);
     todosEventos = data || [];
-    
+
     const { data: dataGastos, error: errorGastos } = await db.from('gastos_avulsos').select('*').eq('ferias_id', feriasId);
     if (!errorGastos) todosGastosAvulsos = dataGastos || [];
 
@@ -693,16 +699,16 @@
     for (let h = hInicio; h <= hFim; h++) {
       const horaStr = String(h).padStart(2, '0') + ':00';
       tbodyHtml += `<tr><td class="hora-col">${horaStr}</td>`;
-      
+
       dias.forEach(d => {
         const dataStr = d.toISOString().split('T')[0];
         const evento = todosEventos.find(e => e.data === dataStr && e.hora_inicio && e.hora_inicio.startsWith(horaStr.substring(0, 2)));
-        
+
         if (evento) {
           let valorTotal = (Number(evento.quantidade_pessoas) || 1) * (Number(evento.valor_por_pessoa) || 0);
           if (Array.isArray(evento.gastos_extras)) valorTotal += evento.gastos_extras.reduce((acc, g) => acc + (Number(g.valor) || 0), 0);
           valorTotal -= Number(evento.desconto || 0);
-          
+
           let classeCor = valorTotal > 0 ? 'pago' : 'gratuito';
           if (evento.concluido) classeCor += ' concluido';
           tbodyHtml += `<td class="evento-cell" onclick="abrirModalEvento('${dataStr}', '${horaStr}', ${evento.id})" title="${evento.nome_atracao}"><div class="evento-texto ${classeCor}">${evento.nome_atracao}</div></td>`;
@@ -724,7 +730,7 @@
     // ==========================================
     const listaAtracoes = document.getElementById('listaAtracoes');
     listaAtracoes.innerHTML = '';
-    
+
     const eventosPendentes = eventosUnicos.filter(ev => !ev.concluido);
 
     if (eventosPendentes.length === 0) {
@@ -749,7 +755,7 @@
           <li>
             <div style="font-size: 0.75rem; color: #666; margin-bottom: 2px;">${dataFormatada} às ${horaFormatada}</div>
             <div style="margin-bottom: 4px;">${catHtml}</div>
-            <strong style="color: ${isPago ? '#d32f2f' : '#229954'}">${ev.nome_atracao}</strong> 
+            <strong style="color: ${isPago ? '#d32f2f' : '#229954'}">${ev.nome_atracao}</strong>
             ${ev.endereco ? `<span style="color:#666;">(${ev.endereco})</span>` : ''}
             ${ev.observacoes ? `<div class="obs-text" style="font-size: 0.8rem; color: #888; margin-top: 2px;">${ev.observacoes}</div>` : ''}
           </li>
@@ -768,7 +774,7 @@
       const valorBase = (Number(ev.quantidade_pessoas) || 1) * (Number(ev.valor_por_pessoa) || 0);
       let gastosExtrasValor = 0;
       let detalhesExtras = '';
-      
+
       if (Array.isArray(ev.gastos_extras) && ev.gastos_extras.length > 0) {
         ev.gastos_extras.forEach(g => {
           const v = Number(g.valor) || 0;
@@ -776,7 +782,7 @@
           detalhesExtras += `<div style="color:#666;">+ ${g.descricao}: ${formatarDinheiro(v, feriasAtual.moeda)}</div>`;
         });
       }
-      
+
       const desconto = Number(ev.desconto || 0);
       if (desconto > 0) detalhesExtras += `<div style="color:#0284c7; font-weight: bold;">- Desconto: ${formatarDinheiro(desconto, feriasAtual.moeda)}</div>`;
 
@@ -831,7 +837,7 @@
       const valorBase = (Number(ev.quantidade_pessoas) || 1) * (Number(ev.valor_por_pessoa) || 0);
       let gastosExtrasValor = 0;
       if (Array.isArray(ev.gastos_extras)) gastosExtrasValor = ev.gastos_extras.reduce((acc, g) => acc + (Number(g.valor) || 0), 0);
-      
+
       const desconto = Number(ev.desconto || 0);
       economiaTotal += desconto;
 
@@ -844,7 +850,7 @@
 
     todosGastosAvulsos.forEach(g => { totalConcluido += Number(g.valor); });
     const totalGeralCalculado = totalConcluido + totalPendente;
-    
+
     document.getElementById('viewOrcamento').textContent = formatarDinheiro(feriasAtual.orcamento, feriasAtual.moeda);
     document.getElementById('viewGastoConcluido').textContent = formatarDinheiro(totalConcluido, feriasAtual.moeda);
     document.getElementById('viewGastoPendente').textContent = formatarDinheiro(totalPendente, feriasAtual.moeda);
@@ -924,7 +930,7 @@
       moeda: document.getElementById('moedaFerias').value,
       user_id: window.currentUser.id
     };
-    
+
     let error;
     if (id) {
       const res = await db.from('ferias').update(payload).eq('id', id);
@@ -933,7 +939,7 @@
       const res = await db.from('ferias').insert([payload]);
       error = res.error;
     }
-    
+
     if (error) return alert("Erro: " + error.message);
     closeModal('modalFerias');
     await carregarFerias();
@@ -967,20 +973,20 @@
     document.getElementById('eventoTitle').textContent = eventoId ? 'Editar Atração' : 'Adicionar Atração';
     document.getElementById('eventoForm').reset();
     document.getElementById('listaGastosAtracao').innerHTML = '';
-    
+
     document.getElementById('eventoFeriasId').value = feriasAtual.id;
     document.getElementById('eventoData').value = dataStr;
     document.getElementById('eventoHoraInicio').value = horaStr;
     document.getElementById('horaInicio').value = horaStr;
     document.getElementById('eventoId').value = eventoId || '';
-    
+
     const btnExcluir = document.getElementById('btnExcluirEventoModal');
     const btnConcluir = document.getElementById('btnConcluirEventoModal');
 
     if (eventoId) {
       btnExcluir.style.display = 'block';
       btnConcluir.style.display = 'block';
-      
+
       const evento = todosEventos.find(e => String(e.id) === String(eventoId));
       if (evento) {
         document.getElementById('nomeAtracao').value = evento.nome_atracao;
@@ -992,7 +998,7 @@
         document.getElementById('tipo_pagamento').value = 'por_pessoa';
         document.getElementById('desconto_evento').value = evento.desconto || 0;
         document.getElementById('horaInicio').value = evento.hora_inicio;
-        
+
         if (Array.isArray(evento.gastos_extras) && evento.gastos_extras.length > 0) {
           evento.gastos_extras.forEach(g => adicionarCampoGasto(g.descricao, g.valor));
         }
@@ -1021,7 +1027,7 @@
     e.preventDefault();
     const eventoId = document.getElementById('eventoId').value;
     const feriasId = document.getElementById('eventoFeriasId').value;
-    
+
     const qtd = Number(document.getElementById('quantidade_pessoas').value);
     let valorPago = Number(document.getElementById('valor_pago').value);
     const tipoPagamento = document.getElementById('tipo_pagamento').value;
@@ -1065,7 +1071,7 @@
     }
 
     if (error) return alert("Erro ao salvar: " + error.message);
-    
+
     closeModal('modalEvento');
     await carregarEventos(feriasId);
   });
@@ -1115,7 +1121,7 @@
     if (!ferias) return;
 
     const moeda = ferias.moeda || 'BRL';
-    
+
     const { data: eventos } = await db.from('eventos').select(`*, categorias_viagem(nome)`).eq('ferias_id', feriasId);
     const { data: gastos } = await db.from('gastos_avulsos').select('*').eq('ferias_id', feriasId);
 
@@ -1130,10 +1136,10 @@
       const valorBase = (Number(ev.quantidade_pessoas) || 1) * (Number(ev.valor_por_pessoa) || 0);
       let gastosExtras = 0;
       if (Array.isArray(ev.gastos_extras)) gastosExtras = ev.gastos_extras.reduce((acc, g) => acc + (Number(g.valor) || 0), 0);
-      
+
       const desconto = Number(ev.desconto || 0);
       const valorTotal = Math.max(valorBase + gastosExtras - desconto, 0);
-      
+
       totalAtracoes += valorTotal;
       totalDesconto += desconto;
 
@@ -1257,6 +1263,295 @@
     `;
 
     openModal('modalResumoViagem');
+  }
+
+  // ==========================================
+  // GERAR PDF DO ITINERÁRIO
+  // ==========================================
+  function gerarPDFItinerario() {
+    if (!feriasAtual) {
+      alert('Nenhuma viagem aberta.');
+      return;
+    }
+    if (!todosEventos || todosEventos.length === 0) {
+      alert('Não há atrações cadastradas para gerar o itinerário.');
+      return;
+    }
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+      alert('Biblioteca de PDF não carregada. Verifique sua conexão e recarregue a página.');
+      return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+
+    const moeda = feriasAtual.moeda || 'BRL';
+    const simbolos = { BRL: 'R$', USD: 'US$', EUR: '€', ARS: '$' };
+    const simbolo = simbolos[moeda] || 'R$';
+
+    const formatarDinheiroPDF = (v) => `${simbolo} ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const formatarData = (d) => new Date(d + 'T00:00:00').toLocaleDateString('pt-BR');
+    const nomeDiaSemana = (d) => new Date(d + 'T00:00:00').toLocaleDateString('pt-BR', { weekday: 'long' });
+
+    const pageW = 210;
+    const pageH = 297;
+    const margin = 14;
+    const contentW = pageW - margin * 2;
+    let y = 0;
+
+    // ---------- Função auxiliar: cabeçalho de nova página ----------
+    function novoCabecalhoPagina() {
+      doc.setFillColor(79, 70, 229);
+      doc.rect(0, 0, pageW, 22, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(13);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Itinerário de Viagem', margin, 10);
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.text(feriasAtual.nome, margin, 16);
+      doc.setTextColor(30, 41, 59);
+      y = 30;
+    }
+
+    function verificarQuebra(espacoNecessario) {
+      if (y + espacoNecessario > pageH - 15) {
+        doc.addPage();
+        novoCabecalhoPagina();
+        return true;
+      }
+      return false;
+    }
+
+    // ---------- Cabeçalho inicial ----------
+    doc.setFillColor(79, 70, 229);
+    doc.rect(0, 0, pageW, 38, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFontSize(20);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Itinerário de Viagem', margin, 16);
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'normal');
+    doc.text(feriasAtual.nome, margin, 25);
+    doc.setFontSize(10);
+    doc.text(`${formatarData(feriasAtual.dataIda)} a ${formatarData(feriasAtual.dataVolta)}  |  Moeda: ${moeda}`, margin, 33);
+
+    y = 48;
+
+    // ---------- Resumo Financeiro ----------
+    let totalConcluido = 0;
+    let totalPendente = 0;
+    let economiaTotal = 0;
+
+    todosEventos.forEach(ev => {
+      const valorBase = (Number(ev.quantidade_pessoas) || 1) * (Number(ev.valor_por_pessoa) || 0);
+      let extras = 0;
+      if (Array.isArray(ev.gastos_extras)) {
+        extras = ev.gastos_extras.reduce((a, g) => a + (Number(g.valor) || 0), 0);
+      }
+      const desconto = Number(ev.desconto || 0);
+      economiaTotal += desconto;
+      const total = Math.max(valorBase + extras - desconto, 0);
+      if (ev.concluido) totalConcluido += total;
+      else totalPendente += total;
+    });
+
+    todosGastosAvulsos.forEach(g => { totalConcluido += Number(g.valor); });
+    const totalGeral = totalConcluido + totalPendente;
+
+    doc.setTextColor(30, 41, 59);
+    doc.setFontSize(12);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Resumo Financeiro', margin, y);
+    y += 3;
+    doc.setDrawColor(79, 70, 229);
+    doc.setLineWidth(0.6);
+    doc.line(margin, y, pageW - margin, y);
+    doc.setLineWidth(0.2);
+    y += 7;
+
+    doc.setFontSize(10);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(51, 65, 85);
+    doc.text(`Orçamento: ${feriasAtual.orcamento > 0 ? formatarDinheiroPDF(feriasAtual.orcamento) : 'Não definido'}`, margin, y);
+    doc.text(`Custo Real Total: ${formatarDinheiroPDF(totalGeral)}`, 110, y);
+    y += 6;
+    doc.setTextColor(22, 163, 74);
+    doc.text(`Gasto Concluído: ${formatarDinheiroPDF(totalConcluido)}`, margin, y);
+    doc.setTextColor(245, 158, 11);
+    doc.text(`Gasto Pendente: ${formatarDinheiroPDF(totalPendente)}`, 110, y);
+    y += 6;
+    doc.setTextColor(2, 132, 199);
+    doc.text(`Economia Total: ${formatarDinheiroPDF(economiaTotal)}`, margin, y);
+    y += 12;
+
+    // ---------- Agrupar eventos por dia ----------
+    const porDia = {};
+    todosEventos.forEach(ev => {
+      if (!porDia[ev.data]) porDia[ev.data] = [];
+      porDia[ev.data].push(ev);
+    });
+
+    const diasOrdenados = Object.keys(porDia).sort();
+
+    doc.setTextColor(30, 41, 59);
+    doc.setFontSize(13);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Cronograma Detalhado', margin, y);
+    y += 3;
+    doc.setDrawColor(79, 70, 229);
+    doc.setLineWidth(0.6);
+    doc.line(margin, y, pageW - margin, y);
+    doc.setLineWidth(0.2);
+    y += 8;
+
+    // ---------- Iterar dias ----------
+    diasOrdenados.forEach((dataStr) => {
+      const eventosDoDia = porDia[dataStr].sort((a, b) => (a.hora_inicio || '').localeCompare(b.hora_inicio || ''));
+
+      // Título do dia (com quebra de página se necessário)
+      verificarQuebra(20);
+
+      doc.setFillColor(238, 242, 255);
+      doc.roundedRect(margin, y - 4, contentW, 9, 2, 2, 'F');
+      doc.setTextColor(79, 70, 229);
+      doc.setFontSize(11);
+      doc.setFont('helvetica', 'bold');
+      const tituloDia = `${formatarData(dataStr)} — ${nomeDiaSemana(dataStr)}`;
+      doc.text(tituloDia, margin + 3, y + 2);
+      y += 12;
+
+      // Linha do tempo de eventos
+      eventosDoDia.forEach((ev) => {
+        const valorBase = (Number(ev.quantidade_pessoas) || 1) * (Number(ev.valor_por_pessoa) || 0);
+        let extras = 0;
+        let extrasTxt = '';
+        if (Array.isArray(ev.gastos_extras) && ev.gastos_extras.length > 0) {
+          ev.gastos_extras.forEach(g => {
+            extras += Number(g.valor) || 0;
+            extrasTxt += ` + ${g.descricao} (${formatarDinheiroPDF(g.valor)})`;
+          });
+        }
+        const desconto = Number(ev.desconto || 0);
+        const valorTotal = Math.max(valorBase + extras - desconto, 0);
+
+        // Calcular altura necessária
+        const obsLinhas = ev.observacoes ? doc.splitTextToSize(ev.observacoes, contentW - 30) : [];
+        const alturaNecessaria = 14 + (ev.endereco ? 4 : 0) + (obsLinhas.length * 4) + (extrasTxt ? 4 : 0);
+
+        verificarQuebra(alturaNecessaria + 2);
+
+        // Hora
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(30, 41, 59);
+        const hora = (ev.hora_inicio || '--:--').substring(0, 5);
+        doc.text(hora, margin, y + 4);
+
+        // Marcador vertical
+        doc.setDrawColor(79, 70, 229);
+        doc.setLineWidth(0.8);
+        doc.line(margin + 16, y - 1, margin + 16, y + alturaNecessaria - 4);
+        doc.setLineWidth(0.2);
+
+        // Círculo do marcador
+        doc.setFillColor(79, 70, 229);
+        doc.circle(margin + 16, y + 3.5, 1.6, 'F');
+
+        // Nome da atração
+        const xTexto = margin + 21;
+        doc.setFontSize(10.5);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(30, 41, 59);
+        doc.text(ev.nome_atracao, xTexto, y + 4);
+
+        let yDetalhe = y + 8;
+
+        // Endereço
+        if (ev.endereco) {
+          doc.setFontSize(8.5);
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(100, 116, 139);
+          doc.text(`Local: ${ev.endereco}`, xTexto, yDetalhe);
+          yDetalhe += 4;
+        }
+
+        // Observações
+        if (obsLinhas.length > 0) {
+          doc.setFontSize(8.5);
+          doc.setFont('helvetica', 'italic');
+          doc.setTextColor(120, 120, 120);
+          doc.text(obsLinhas, xTexto, yDetalhe);
+          yDetalhe += obsLinhas.length * 4;
+        }
+
+        // Valor
+        doc.setFontSize(9);
+        doc.setFont('helvetica', 'bold');
+        if (valorTotal > 0) {
+          doc.setTextColor(220, 38, 38);
+          let valorTxt = `Valor: ${formatarDinheiroPDF(valorTotal)}`;
+          if (desconto > 0) valorTxt += ` (desconto: ${formatarDinheiroPDF(desconto)})`;
+          doc.text(valorTxt, xTexto, yDetalhe);
+        } else {
+          doc.setTextColor(22, 163, 74);
+          doc.text('Gratuito', xTexto, yDetalhe);
+        }
+        yDetalhe += 4;
+
+        y = yDetalhe + 4;
+      });
+
+      y += 2;
+    });
+
+    // ---------- Gastos Avulsos ----------
+    if (todosGastosAvulsos.length > 0) {
+      verificarQuebra(30);
+      doc.setTextColor(30, 41, 59);
+      doc.setFontSize(12);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Gastos Avulsos', margin, y);
+      y += 3;
+      doc.setDrawColor(79, 70, 229);
+      doc.setLineWidth(0.6);
+      doc.line(margin, y, pageW - margin, y);
+      doc.setLineWidth(0.2);
+      y += 7;
+
+      todosGastosAvulsos.forEach(g => {
+        verificarQuebra(8);
+        doc.setFontSize(9.5);
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(30, 41, 59);
+        doc.text(g.descricao || 'Gasto', margin + 2, y);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(220, 38, 38);
+        doc.text(formatarDinheiroPDF(g.valor), pageW - margin, y, { align: 'right' });
+        doc.setDrawColor(241, 245, 249);
+        doc.line(margin, y + 2, pageW - margin, y + 2);
+        y += 6;
+      });
+    }
+
+    // ---------- Rodapé em todas as páginas ----------
+    const totalPaginas = doc.internal.getNumberOfPages();
+    for (let i = 1; i <= totalPaginas; i++) {
+      doc.setPage(i);
+      doc.setFontSize(8);
+      doc.setTextColor(148, 163, 184);
+      doc.setFont('helvetica', 'normal');
+      doc.text(
+        `Gerado em ${new Date().toLocaleString('pt-BR')}  |  Página ${i} de ${totalPaginas}`,
+        pageW / 2,
+        pageH - 8,
+        { align: 'center' }
+      );
+    }
+
+    // ---------- Salvar ----------
+    const nomeArquivo = `Itinerario_${feriasAtual.nome.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
+    doc.save(nomeArquivo);
   }
 
   function openModal(id) { document.getElementById(id).classList.add('active'); }
