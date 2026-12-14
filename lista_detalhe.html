@@ -9,14 +9,14 @@
   .section-title { font-size: 1.1rem; font-weight: 700; margin: 20px 0 10px 0; color: #333; }
   
   .item-card { display: flex; align-items: center; justify-content: space-between; background: #fff; padding: 15px 20px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 10px; transition: opacity 0.2s, background 0.2s, border-color 0.2s; }
-  .item-card.concluido { opacity: 0.6; }
+  .item-card.concluido { opacity: 0.7; }
   .item-card.concluido .item-text { text-decoration: line-through; color: #666; }
   .item-card.clickable { cursor: pointer; }
   .item-card.clickable:hover { border-color: #cbd5e1; background: #fafafa; }
   
   .item-left { display: flex; align-items: flex-start; gap: 15px; flex: 1; }
   .item-info { display: flex; flex-direction: column; }
-  .item-text { font-size: 1rem; font-weight: 600; color: #111827; }
+  .item-text { font-size: 1rem; font-weight: 600; color: #111827; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
   .item-details { font-size: 0.8rem; color: #666; margin-top: 3px; }
   
   .item-actions { display: flex; gap: 8px; }
@@ -51,6 +51,14 @@
   .total-compra-box strong { display: block; font-size: 2rem; font-weight: 800; margin-top: 5px; }
 
   .btn-concluir-lista { background: #4f46e5; color: #fff; border: none; padding: 15px; border-radius: 30px; font-weight: 700; font-size: 1rem; cursor: pointer; width: 100%; display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 20px; }
+  .btn-copiar-lista { background: #16a34a; color: #fff; border: none; padding: 15px; border-radius: 30px; font-weight: 700; font-size: 1rem; cursor: pointer; width: 100%; display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 10px; transition: background 0.2s;}
+  .btn-copiar-lista:hover { background: #15803d; }
+
+  /* Badges de Diferença de Preço */
+  .badge-diff { padding: 3px 8px; border-radius: 6px; font-size: 0.7rem; font-weight: 800; white-space: nowrap; }
+  .badge-diff.up { background: #fee2e2; color: #dc2626; }
+  .badge-diff.down { background: #dcfce7; color: #16a34a; }
+  .badge-diff.same { background: #f1f5f9; color: #475569; }
 </style>
 </head>
 <body data-page="lista_detalhe">
@@ -80,7 +88,8 @@
         <span>Total da Compra</span>
         <strong id="totalGeralLista">R$ 0,00</strong>
       </div>
-      <button class="btn-concluir-lista" onclick="concluirLista()">✔️ Concluir Compra</button>
+      <button id="btnConcluirCompra" class="btn-concluir-lista" onclick="concluirLista()">✔️ Concluir Compra</button>
+      <button id="btnCopiarLista" class="btn-copiar-lista" style="display: none;" onclick="criarNovaLista()">🔄 Criar Nova Lista com Estes Itens</button>
     </div>
 
   </main>
@@ -98,8 +107,15 @@
     <div class="modal-body">
       <div class="input-group">
         <label>Preço Unitário (R$)</label>
-        <input type="text" id="inputPreco" placeholder="Ex: R$ 2,00">
+        <input type="text" id="inputPreco" placeholder="Ex: R$ 2,00" inputmode="numeric">
+        
+        <!-- Referência do último preço e comparativo -->
+        <div style="margin-top: 6px; display: flex; flex-direction: column; gap: 4px;">
+          <span id="refPreco" style="font-size: 0.75rem; color: #64748b; font-weight: 600; display: none;"></span>
+          <span id="comparativoPreco" style="font-size: 0.8rem; font-weight: 800; display: none;"></span>
+        </div>
       </div>
+      
       <div class="input-group">
         <label>Quantidade</label>
         <div class="qtd-control">
@@ -115,7 +131,7 @@
         </div>
         <div style="display: flex; gap: 10px;">
           <button type="button" class="btn-cancelar" onclick="fecharPainelCompra()">Cancelar</button>
-          <button class="btn-comprar" onclick="confirmarCompra()">🛒 Comprar</button>
+          <button type="button" class="btn-comprar" onclick="confirmarCompra()">🛒 Comprar</button>
         </div>
       </div>
     </div>
@@ -146,7 +162,7 @@
           <div id="camposComprados" style="display: none; margin-top: 15px;">
             <div class="field">
               <label>Preço Unitário (R$)</label>
-              <input type="text" id="itemPreco" placeholder="Ex: R$ 10,00">
+              <input type="text" id="itemPreco" placeholder="Ex: R$ 10,00" inputmode="numeric">
             </div>
             <div class="field">
               <label>Quantidade</label>
@@ -167,7 +183,12 @@
 <script>
   let listaId = null;
   let itens = [];
-  let itemSelecionado = null; // Para o modal de compra
+  let itemSelecionado = null;
+  let listaConcluida = false;
+  let listaCategoria = 'Geral';
+  
+  // Variáveis para cálculo de diferença
+  let precoReferencia = 0;
 
   function getQueryParam(param) {
     const val = new URLSearchParams(window.location.search).get(param);
@@ -177,8 +198,9 @@
 
   // MÁSCARA DE MOEDA (R$ 0,00)
   function formatarMoeda(valor) {
-    let v = valor.replace(/\D/g, '');
-    v = (v / 100).toFixed(2) + '';
+    let v = String(valor).replace(/\D/g, '');
+    if (!v) v = '0';
+    v = (Number(v) / 100).toFixed(2) + '';
     v = v.replace(".", ",");
     v = v.replace(/(\d)(\d{3})(\d{3}),/g, "$1.$2.$3,");
     v = v.replace(/(\d)(\d{3}),/g, "$1.$2,");
@@ -187,7 +209,7 @@
 
   function desformatarMoeda(valor) {
     if (!valor) return 0;
-    let v = valor.replace('R$', '').replace(/\./g, '').replace(',', '.').trim();
+    let v = String(valor).replace('R$', '').replace(/\./g, '').replace(',', '.').trim();
     return parseFloat(v) || 0;
   }
 
@@ -199,11 +221,17 @@
       return;
     }
 
-    const { data: l } = await db.from('gestao_casal_listas_compras').select('titulo, concluida').eq('id', listaId).single();
+    const { data: l } = await db.from('gestao_casal_listas_compras').select('titulo, concluida, categoria').eq('id', listaId).single();
     if (l) {
       document.getElementById('tituloLista').textContent = l.titulo;
+      listaCategoria = l.categoria || 'Geral';
+      
       if (l.concluida) {
+        listaConcluida = true;
         document.querySelector('.fab-btn').style.display = 'none';
+        
+        document.getElementById('btnConcluirCompra').style.display = 'none';
+        document.getElementById('btnCopiarLista').style.display = 'flex';
       }
     }
 
@@ -231,7 +259,7 @@
     else divConc.innerHTML = comprados.map(i => renderCard(i)).join('');
 
     let total = 0;
-    comprados.forEach(i => { total += (i.preco_unitario * i.quantidade); });
+    comprados.forEach(i => { total += (Number(i.preco_unitario || 0) * Number(i.quantidade || 0)); });
     
     const areaTotal = document.getElementById('areaTotal');
     if (comprados.length > 0) {
@@ -243,29 +271,52 @@
   }
 
   function renderCard(i) {
-    const totalItem = (i.preco_unitario * i.quantidade).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-    const unitario = i.preco_unitario.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const precoUnit = Number(i.preco_unitario) || 0;
+    const qtd = Number(i.quantidade) || 0;
+    const totalItem = (precoUnit * qtd).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const unitario = precoUnit.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     
-    let detalhes = `Qtd: ${i.quantidade}`;
-    if (i.comprado && i.preco_unitario > 0) {
-      detalhes = `Unidade: <span style="color:#16a34a">${unitario}</span> <br> Qtd: ${i.quantidade} • <strong>${totalItem}</strong>`;
+    let detalhes = `Qtd: ${qtd}`;
+    let badgeDiff = '';
+
+    if (i.comprado && precoUnit > 0) {
+      detalhes = `Unidade: <span style="color:#16a34a">${unitario}</span> <br> Qtd: ${qtd} • <strong>${totalItem}</strong>`;
+      
+      const precoAnterior = Number(i.preco_anterior) || 0;
+      if (precoAnterior > 0) {
+        const diff = precoUnit - precoAnterior;
+        const perc = (diff / precoAnterior) * 100;
+        
+        if (diff > 0) {
+          badgeDiff = `<span class="badge-diff up" title="Aumentou R$ ${diff.toFixed(2).replace('.',',')}">⬆️ +${perc.toFixed(1)}%</span>`;
+        } else if (diff < 0) {
+          badgeDiff = `<span class="badge-diff down" title="Economizou R$ ${Math.abs(diff).toFixed(2).replace('.',',')}">⬇️ ${perc.toFixed(1)}%</span>`;
+        } else {
+          badgeDiff = `<span class="badge-diff same" title="Mesmo preço">➖ 0%</span>`;
+        }
+      }
     }
 
-    const clickAttr = i.comprado ? '' : `onclick="abrirPainelCompra('${i.id}')"`;
+    const clickAttr = (i.comprado || listaConcluida) ? '' : `onclick="abrirPainelCompra('${i.id}')"`;
+    const cardClass = i.comprado ? 'concluido' : (listaConcluida ? '' : 'clickable');
 
-    return `
-      <div class="item-card ${i.comprado ? 'concluido' : 'clickable'}" ${clickAttr}>
-        <div class="item-left">
-          <div class="item-info">
-            <span class="item-text">${i.descricao}</span>
-            <span class="item-details">${detalhes}</span>
-          </div>
-        </div>
+    const botoesAcao = listaConcluida ? '' : `
         <div class="item-actions" onclick="event.stopPropagation()">
           ${i.comprado ? `<button class="btn-icon-small" onclick="desfazerCompra('${i.id}')" title="Desfazer compra">↩️</button>` : ''}
           <button class="btn-icon-small" onclick="abrirModalItem('${i.id}')">✏️</button>
           <button class="btn-icon-small danger" onclick="excluirItem('${i.id}')">🗑️</button>
         </div>
+    `;
+
+    return `
+      <div class="item-card ${cardClass}" ${clickAttr}>
+        <div class="item-left">
+          <div class="item-info">
+            <span class="item-text">${i.descricao} ${badgeDiff}</span>
+            <span class="item-details">${detalhes}</span>
+          </div>
+        </div>
+        ${botoesAcao}
       </div>
     `;
   }
@@ -279,10 +330,26 @@
     
     itemSelecionado = item;
     
+    // Define o preço de referência (o preço anterior salvo, ou o preço atual da lista copiada)
+    precoReferencia = Number(item.preco_anterior) > 0 ? Number(item.preco_anterior) : Number(item.preco_unitario) || 0;
+
     document.getElementById('painelItemNome').textContent = item.descricao;
-    document.getElementById('inputPreco').value = item.preco_unitario > 0 ? formatarMoeda((item.preco_unitario * 100).toString()) : '';
+    document.getElementById('inputPreco').value = item.preco_unitario > 0 ? formatarMoeda((item.preco_unitario * 100).toFixed(0)) : '';
     document.getElementById('inputQtd').value = item.quantidade || 1;
     
+    const refSpan = document.getElementById('refPreco');
+    const compSpan = document.getElementById('comparativoPreco');
+
+    if (precoReferencia > 0) {
+      refSpan.textContent = `Último valor pago: ${formatarMoeda((precoReferencia * 100).toFixed(0))}`;
+      refSpan.style.display = 'block';
+      compSpan.style.display = 'block';
+      compSpan.innerHTML = '';
+    } else {
+      refSpan.style.display = 'none';
+      compSpan.style.display = 'none';
+    }
+
     calcularTotalPainel();
     openModal('modalCompra');
   }
@@ -290,6 +357,7 @@
   function fecharPainelCompra() {
     closeModal('modalCompra');
     itemSelecionado = null;
+    precoReferencia = 0;
   }
 
   async function desfazerCompra(id) {
@@ -313,6 +381,24 @@
     const total = preco * qtd;
     
     document.getElementById('painelTotal').textContent = total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+    // Calcula o comparativo em tempo real no modal
+    const compSpan = document.getElementById('comparativoPreco');
+    if (precoReferencia > 0 && preco > 0) {
+      const diff = preco - precoReferencia;
+      const perc = (diff / precoReferencia) * 100;
+      
+      if (diff > 0) {
+        compSpan.innerHTML = `📈 Aumentou R$ ${diff.toFixed(2).replace('.', ',')} (+${perc.toFixed(1)}%)`;
+        compSpan.style.color = '#dc2626';
+      } else if (diff < 0) {
+        compSpan.innerHTML = `📉 Economizou R$ ${Math.abs(diff).toFixed(2).replace('.', ',')} (${perc.toFixed(1)}%)`;
+        compSpan.style.color = '#16a34a';
+      } else {
+        compSpan.innerHTML = `➖ Mesmo preço`;
+        compSpan.style.color = '#64748b';
+      }
+    }
   }
 
   document.getElementById('inputPreco').addEventListener('input', function(e) {
@@ -323,20 +409,83 @@
   document.getElementById('inputQtd').addEventListener('input', calcularTotalPainel);
 
   async function confirmarCompra() {
-    if (!itemSelecionado) return;
+    if (!itemSelecionado) {
+      alert('Nenhum item selecionado.');
+      return;
+    }
     
     const preco = desformatarMoeda(document.getElementById('inputPreco').value);
     const qtd = parseFloat(document.getElementById('inputQtd').value) || 1;
 
-    await db.from('gestao_casal_itens_compra').update({
+    if (preco <= 0) {
+      alert('Informe um preço válido antes de confirmar a compra.');
+      document.getElementById('inputPreco').focus();
+      return;
+    }
+
+    if (qtd <= 0) {
+      alert('Informe uma quantidade válida.');
+      document.getElementById('inputQtd').focus();
+      return;
+    }
+
+    const btn = document.querySelector('#modalCompra .btn-comprar');
+    if (btn) { btn.disabled = true; btn.textContent = 'Salvando...'; }
+
+    const { error } = await db.from('gestao_casal_itens_compra').update({
       comprado: true,
+      preco_anterior: precoReferencia > 0 ? precoReferencia : null,
       preco_unitario: preco,
       quantidade: qtd
     }).eq('id', itemSelecionado.id);
 
+    if (btn) { btn.disabled = false; btn.textContent = '🛒 Comprar'; }
+
+    if (error) {
+      alert('Erro ao confirmar compra: ' + error.message);
+      return;
+    }
+
     closeModal('modalCompra');
     itemSelecionado = null;
-    carregarItens();
+    precoReferencia = 0;
+    await carregarItens();
+  }
+
+  // ==========================================
+  // FUNÇÃO DE COPIAR LISTA CONCLUÍDA
+  // ==========================================
+  async function criarNovaLista() {
+    if (!confirm('Deseja criar uma nova lista com base nesta?\n\nOs itens voltarão como pendentes e o último valor pago será mantido como referência.')) return;
+
+    const novoTitulo = prompt('Dê um nome para a nova lista:', document.getElementById('tituloLista').textContent.replace(' (Nova)', '') + ' (Nova)');
+    if (!novoTitulo || novoTitulo.trim() === '') return;
+
+    const { data: novaLista, error: errLista } = await db.from('gestao_casal_listas_compras').insert([{
+      user_id: window.currentUser.id,
+      titulo: novoTitulo.trim(),
+      concluida: false,
+      categoria: listaCategoria
+    }]).select().single();
+
+    if (errLista) return alert('Erro ao criar lista: ' + errLista.message);
+
+    if (itens.length > 0) {
+      const novosItens = itens.map(i => ({
+        lista_id: novaLista.id,
+        user_id: window.currentUser.id,
+        descricao: i.descricao,
+        comprado: false,
+        preco_anterior: i.preco_unitario, 
+        preco_unitario: i.preco_unitario, 
+        quantidade: 1 
+      }));
+
+      const { error: errItens } = await db.from('gestao_casal_itens_compra').insert(novosItens);
+      if (errItens) return alert('Lista criada, mas houve um erro ao copiar os itens: ' + errItens.message);
+    }
+
+    go(`lista_detalhe.html?id=${novaLista.id}`);
   }
 
   // ==========================================
@@ -361,7 +510,7 @@
         document.getElementById('itemJaComprado').checked = i.comprado;
         toggleCamposComprado();
         if (i.comprado) {
-          document.getElementById('itemPreco').value = formatarMoeda((i.preco_unitario * 100).toString());
+          document.getElementById('itemPreco').value = formatarMoeda((i.preco_unitario * 100).toFixed(0));
           document.getElementById('itemQtd').value = i.quantidade;
         }
       }

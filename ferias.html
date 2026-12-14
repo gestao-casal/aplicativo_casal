@@ -53,7 +53,6 @@
   .resumo-item.border-left { border-left: none; padding-left: 0; }
   .resumo-item { border-bottom: 1px dashed #eee; padding-bottom: 10px; }
 
-  /* Correção do formulário */
   .form-row-responsive {
     flex-direction: column !important;
     gap: 15px !important;
@@ -514,10 +513,10 @@
 
   async function editarGastoAvulso(id, descAtual, valorAtual) {
     const novaDesc = prompt("Editar descrição:", descAtual);
-    if (novaDesc === null) return; // Cancelou
+    if (novaDesc === null) return;
 
     const novoValorStr = prompt("Editar valor:", valorAtual);
-    if (novoValorStr === null) return; // Cancelou
+    if (novoValorStr === null) return;
 
     const novoValor = parseFloat(novoValorStr.replace(',', '.'));
     if (isNaN(novoValor) || novoValor <= 0) return alert("Valor inválido.");
@@ -1299,7 +1298,6 @@
     const contentW = pageW - margin * 2;
     let y = 0;
 
-    // ---------- Função auxiliar: cabeçalho de nova página ----------
     function novoCabecalhoPagina() {
       doc.setFillColor(79, 70, 229);
       doc.rect(0, 0, pageW, 22, 'F');
@@ -1409,7 +1407,6 @@
     diasOrdenados.forEach((dataStr) => {
       const eventosDoDia = porDia[dataStr].sort((a, b) => (a.hora_inicio || '').localeCompare(b.hora_inicio || ''));
 
-      // Título do dia (com quebra de página se necessário)
       verificarQuebra(20);
 
       doc.setFillColor(238, 242, 255);
@@ -1421,23 +1418,29 @@
       doc.text(tituloDia, margin + 3, y + 2);
       y += 12;
 
-      // Linha do tempo de eventos
       eventosDoDia.forEach((ev) => {
         const valorBase = (Number(ev.quantidade_pessoas) || 1) * (Number(ev.valor_por_pessoa) || 0);
         let extras = 0;
-        let extrasTxt = '';
-        if (Array.isArray(ev.gastos_extras) && ev.gastos_extras.length > 0) {
-          ev.gastos_extras.forEach(g => {
-            extras += Number(g.valor) || 0;
-            extrasTxt += ` + ${g.descricao} (${formatarDinheiroPDF(g.valor)})`;
-          });
+        if (Array.isArray(ev.gastos_extras)) {
+          ev.gastos_extras.forEach(g => { extras += Number(g.valor) || 0; });
         }
         const desconto = Number(ev.desconto || 0);
         const valorTotal = Math.max(valorBase + extras - desconto, 0);
 
-        // Calcular altura necessária
+        // Prepara linhas de gastos extras
+        const gastosExtrasLista = Array.isArray(ev.gastos_extras)
+          ? ev.gastos_extras.filter(g => (Number(g.valor) || 0) > 0)
+          : [];
+
+        // Calcula altura: base + endereço + observações + linha de valor base + cada gasto extra + linha desconto
         const obsLinhas = ev.observacoes ? doc.splitTextToSize(ev.observacoes, contentW - 30) : [];
-        const alturaNecessaria = 14 + (ev.endereco ? 4 : 0) + (obsLinhas.length * 4) + (extrasTxt ? 4 : 0);
+        const qtdLinhasValorBase = (valorBase > 0 || desconto > 0) ? 1 : 0;
+        const alturaNecessaria = 14
+          + (ev.endereco ? 4 : 0)
+          + (obsLinhas.length * 4)
+          + (gastosExtrasLista.length * 4)
+          + (desconto > 0 ? 4 : 0)
+          + (qtdLinhasValorBase * 4);
 
         verificarQuebra(alturaNecessaria + 2);
 
@@ -1485,14 +1488,49 @@
           yDetalhe += obsLinhas.length * 4;
         }
 
-        // Valor
+        // ---------- Detalhamento de Valores ----------
+        const qtdPessoas = Number(ev.quantidade_pessoas) || 1;
+        const valorUnitario = Number(ev.valor_por_pessoa) || 0;
+
+        // Linha do valor base (pessoas x unitário)
+        if (valorBase > 0) {
+          doc.setFontSize(8.5);
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(100, 116, 139);
+          doc.text(
+            `Atração: ${qtdPessoas} ${qtdPessoas > 1 ? 'pessoas' : 'pessoa'} x ${formatarDinheiroPDF(valorUnitario)} = ${formatarDinheiroPDF(valorBase)}`,
+            xTexto, yDetalhe
+          );
+          yDetalhe += 4;
+        }
+
+        // Cada gasto extra em sua própria linha
+        gastosExtrasLista.forEach(g => {
+          doc.setFontSize(8.5);
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(100, 116, 139);
+          doc.text(
+            `+ ${g.descricao || 'Outro gasto'}: ${formatarDinheiroPDF(g.valor)}`,
+            xTexto, yDetalhe
+          );
+          yDetalhe += 4;
+        });
+
+        // Desconto
+        if (desconto > 0) {
+          doc.setFontSize(8.5);
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(2, 132, 199);
+          doc.text(`- Desconto: ${formatarDinheiroPDF(desconto)}`, xTexto, yDetalhe);
+          yDetalhe += 4;
+        }
+
+        // Total do evento
         doc.setFontSize(9);
         doc.setFont('helvetica', 'bold');
         if (valorTotal > 0) {
           doc.setTextColor(220, 38, 38);
-          let valorTxt = `Valor: ${formatarDinheiroPDF(valorTotal)}`;
-          if (desconto > 0) valorTxt += ` (desconto: ${formatarDinheiroPDF(desconto)})`;
-          doc.text(valorTxt, xTexto, yDetalhe);
+          doc.text(`Total: ${formatarDinheiroPDF(valorTotal)}`, xTexto, yDetalhe);
         } else {
           doc.setTextColor(22, 163, 74);
           doc.text('Gratuito', xTexto, yDetalhe);
@@ -1549,7 +1587,6 @@
       );
     }
 
-    // ---------- Salvar ----------
     const nomeArquivo = `Itinerario_${feriasAtual.nome.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`;
     doc.save(nomeArquivo);
   }
