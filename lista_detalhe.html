@@ -59,6 +59,26 @@
   .badge-diff.up { background: #fee2e2; color: #dc2626; }
   .badge-diff.down { background: #dcfce7; color: #16a34a; }
   .badge-diff.same { background: #f1f5f9; color: #475569; }
+
+  /* Botão Salvar e Continuar */
+  .btn-salvar-continuar {
+    background: #f59e0b;
+    color: #fff;
+    border: none;
+    padding: 12px 15px;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+    width: 100%;
+    margin-top: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.2s;
+  }
+  .btn-salvar-continuar:hover { background: #d97706; }
+  .btn-salvar-continuar:disabled { background: #cbd5e1; cursor: not-allowed; }
 </style>
 </head>
 <body data-page="lista_detalhe">
@@ -172,6 +192,7 @@
         </div>
 
         <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 15px; background: #4f46e5;">Salvar Item</button>
+        <button type="button" class="btn-salvar-continuar" id="btnSalvarContinuar" onclick="salvarEContinuar()">➕ Salvar e continuar</button>
         <button type="button" class="btn-danger" id="btnExcluirItem" style="display: none; width: 100%; margin-top: 10px;" onclick="excluirItemDoModal()">Excluir Item</button>
       </form>
     </div>
@@ -330,7 +351,6 @@
     
     itemSelecionado = item;
     
-    // Define o preço de referência (o preço anterior salvo, ou o preço atual da lista copiada)
     precoReferencia = Number(item.preco_anterior) > 0 ? Number(item.preco_anterior) : Number(item.preco_unitario) || 0;
 
     document.getElementById('painelItemNome').textContent = item.descricao;
@@ -382,7 +402,6 @@
     
     document.getElementById('painelTotal').textContent = total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-    // Calcula o comparativo em tempo real no modal
     const compSpan = document.getElementById('comparativoPreco');
     if (precoReferencia > 0 && preco > 0) {
       const diff = preco - precoReferencia;
@@ -502,6 +521,7 @@
     document.getElementById('modalItemTitle').textContent = id ? 'Editar Produto' : 'Novo Produto';
     document.getElementById('btnExcluirItem').style.display = id ? 'block' : 'none';
     document.getElementById('camposComprados').style.display = 'none';
+    document.getElementById('btnSalvarContinuar').style.display = id ? 'none' : 'flex';
 
     if (id) {
       const i = itens.find(x => String(x.id) === String(id));
@@ -516,11 +536,59 @@
       }
     }
     openModal('modalItem');
+    setTimeout(() => document.getElementById('itemDesc').focus(), 100);
   }
 
   document.getElementById('itemPreco').addEventListener('input', function(e) {
     e.target.value = formatarMoeda(e.target.value);
   });
+
+  // ==========================================
+  // SALVAR E CONTINUAR
+  // ==========================================
+  async function salvarEContinuar() {
+    const desc = document.getElementById('itemDesc').value.trim();
+    if (!desc) {
+      alert('Informe a descrição do produto.');
+      document.getElementById('itemDesc').focus();
+      return;
+    }
+
+    const isComprado = document.getElementById('itemJaComprado').checked;
+    const preco = isComprado ? desformatarMoeda(document.getElementById('itemPreco').value) : 0;
+    const qtd = isComprado ? (parseFloat(document.getElementById('itemQtd').value) || 1) : 1;
+
+    const btn = document.getElementById('btnSalvarContinuar');
+    btn.disabled = true;
+    btn.textContent = 'Salvando...';
+
+    const payload = {
+      lista_id: Number(listaId),
+      user_id: window.currentUser.id,
+      descricao: desc,
+      comprado: isComprado,
+      preco_unitario: preco,
+      quantidade: qtd
+    };
+
+    const { error } = await db.from('gestao_casal_itens_compra').insert([payload]);
+
+    btn.disabled = false;
+    btn.textContent = '➕ Salvar e continuar';
+
+    if (error) {
+      alert('Erro ao salvar: ' + error.message);
+      return;
+    }
+
+    // Limpa o formulário mantendo o modal aberto
+    document.getElementById('itemForm').reset();
+    document.getElementById('camposComprados').style.display = 'none';
+    document.getElementById('itemDesc').focus();
+
+    // Recarrega a lista de itens em background
+    await carregarItens();
+  }
 
   document.getElementById('itemForm').addEventListener('submit', async (e) => {
     e.preventDefault();

@@ -36,17 +36,80 @@
 
   .filter-resp { background: #f3f4f6; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-weight: 600; color: #374151; cursor: pointer; outline: none; font-family: inherit; }
 
-  .month-grid-wrapper { background: #fff; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; height: calc(100vh - 350px); min-height: 500px; }
-  .month-header { display: grid; grid-template-columns: repeat(7, 1fr); background: #f9fafb; border-bottom: 2px solid var(--border); text-align: center; font-size: 0.8rem; font-weight: 600; color: #374151; padding: 10px 0; }
-  .month-body { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(5, 1fr); flex: 1; overflow-y: auto; }
-  .month-day { border-right: 1px solid #e5e7eb; border-bottom: 1px solid #e5e7eb; padding: 6px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; transition: background 0.15s; position: relative; }
+  .month-grid-wrapper {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 350px);
+    min-height: 500px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .month-header {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    background: #f9fafb;
+    border-bottom: 2px solid var(--border);
+    text-align: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #374151;
+    padding: 10px 0;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .month-body {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-rows: repeat(6, minmax(0, 1fr));
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .month-day {
+    border-right: 1px solid #e5e7eb;
+    border-bottom: 1px solid #e5e7eb;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    transition: background 0.15s;
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
   .month-day:nth-child(7n) { border-right: none; }
   .month-day:hover { background: #f9fafb; }
   .month-day.outro-mes { background: #fafafa; color: #9ca3af; }
   .month-day.hoje .day-number { background: #4f46e5; color: #fff; border-radius: 50%; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; }
-  .day-number { font-size: 0.85rem; font-weight: 600; margin-bottom: 2px; align-self: flex-start; }
+  .day-number { font-size: 0.85rem; font-weight: 600; margin-bottom: 2px; align-self: flex-start; flex-shrink: 0; }
   
-  .month-event { font-size: 0.7rem; padding: 3px 6px; border-radius: 4px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #e0e7ff; color: #3730a3; border-left: 3px solid #4f46e5; display: flex; justify-content: space-between; align-items: center; }
+  .month-event {
+    font-size: 0.7rem;
+    padding: 3px 6px;
+    border-radius: 4px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    background: #e0e7ff;
+    color: #3730a3;
+    border-left: 3px solid #4f46e5;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
   .month-event.pago { background: #fee2e2; color: #991b1b; border-left-color: #dc2626; }
   .month-event.gratuito { background: #dcfce7; color: #166534; border-left-color: #16a34a; }
   .month-event.concluido { opacity: 0.5; text-decoration: line-through; }
@@ -91,7 +154,18 @@
   .toolbar-toggle { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: #374151; cursor: pointer; }
   .toolbar-toggle input { width: 16px; height: 16px; accent-color: #4f46e5; }
   
-  .period-nav { display: none; justify-content: space-between; align-items: center; background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 12px 18px; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+  .period-nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 18px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
   .period-nav-btns { display: flex; gap: 10px; }
   .period-nav-label { font-size: 0.9rem; font-weight: 700; color: #1a1f2b; }
 
@@ -115,6 +189,7 @@
   .list-event-name { font-weight: 600; color: #1a1f2b; font-size: 0.98rem; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
   .list-event-row.concluido .list-event-name { text-decoration: line-through; }
   .list-event-location { font-size: 0.8rem; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .list-event-notes { font-size: 0.78rem; color: #9ca3af; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .list-event-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
   .list-event-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 10px; }
   .tag-viagem { color: #4f46e5; background: #eef2ff; }
@@ -144,6 +219,14 @@
   .ics-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 15px; border-top: 1px solid var(--border); flex-wrap: wrap; }
   .ics-footer-info { font-size: 0.85rem; color: #6b7280; }
 
+  @media (max-width: 768px) {
+    .month-header { font-size: 0.7rem; padding: 8px 0; }
+    .month-day { padding: 4px; gap: 3px; }
+    .day-number { font-size: 0.78rem; }
+    .month-event { font-size: 0.62rem; padding: 2px 4px; border-left-width: 2px; }
+    .month-more { font-size: 0.62rem; }
+  }
+
   @media (max-width: 600px) {
     .list-event-row { flex-wrap: wrap; }
     .list-event-date { width: 100%; border-right: none; border-bottom: 1px solid #f3f4f6; padding-bottom: 8px; flex-direction: row; align-items: center; gap: 8px; }
@@ -153,6 +236,14 @@
     .toolbar-controls { width: 100%; justify-content: space-between; }
     .ics-item { flex-wrap: wrap; }
     .ics-select-resp { width: 100%; max-width: 100%; margin-top: 6px; margin-left: 0; }
+  }
+
+  @media (max-width: 480px) {
+    .month-header { font-size: 0.62rem; padding: 6px 0; }
+    .month-day { padding: 3px; gap: 2px; min-height: 62px; }
+    .day-number { font-size: 0.7rem; }
+    .month-event { font-size: 0.58rem; padding: 2px 3px; border-left-width: 2px; max-width: 100%; }
+    .month-more { font-size: 0.58rem; padding-left: 2px; }
   }
 </style>
 </head>
@@ -554,6 +645,24 @@
   // ==========================================
   // CALENDÁRIO (Aba 1)
   // ==========================================
+  function getPeriodoCalendario() {
+    if (visualizacaoAtual === 'dia') {
+      const iso = formatarDataISO(dataReferencia);
+      return { ini: iso, fim: iso };
+    }
+    if (visualizacaoAtual === 'semana') {
+      const ini = getInicioSemana(dataReferencia);
+      const fim = new Date(ini);
+      fim.setDate(ini.getDate() + 6);
+      return { ini: formatarDataISO(ini), fim: formatarDataISO(fim) };
+    }
+    const ano = dataReferencia.getFullYear();
+    const mes = dataReferencia.getMonth();
+    const ini = new Date(ano, mes, 1);
+    const fim = new Date(ano, mes + 1, 0);
+    return { ini: formatarDataISO(ini), fim: formatarDataISO(fim) };
+  }
+
   function mudarVisualizacao(view) {
     visualizacaoAtual = view;
     document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
@@ -574,7 +683,13 @@
 
   function renderizarCalendario() {
     let eventosFiltrados = todosEventos;
-    if (filtroResponsavel !== 'Todos') eventosFiltrados = eventosFiltrados.filter(ev => (ev.responsavel || 'Casal') === filtroResponsavel);
+
+    if (filtroResponsavel !== 'Todos') {
+      eventosFiltrados = eventosFiltrados.filter(ev => (ev.responsavel || 'Casal') === filtroResponsavel);
+    }
+
+    const periodo = getPeriodoCalendario();
+    eventosFiltrados = eventosFiltrados.filter(ev => ev.data >= periodo.ini && ev.data <= periodo.fim);
 
     atualizarTituloCalendario();
     atualizarResumoCalendario(eventosFiltrados);
@@ -711,8 +826,6 @@
     filtroListaAtual = filtro;
     referenciaPeriodoLista = new Date();
     document.querySelectorAll('.filter-tab').forEach(b => b.classList.toggle('active', b.dataset.filter === filtro));
-    // O checkbox "Mostrar passados" agora aparece em TODOS os filtros
-    document.getElementById('periodNavLista').style.display = (filtro === 'todas') ? 'none' : 'flex';
     renderLista();
   }
 
@@ -749,13 +862,17 @@
     const hojeISO = formatarDataISO(new Date());
     const mostrarPassados = document.getElementById('togglePassados').checked;
 
+    // Sincroniza visibilidade do painel de navegação conforme o filtro
+    const periodNav = document.getElementById('periodNavLista');
+    if (periodNav) {
+      periodNav.style.display = (filtroListaAtual === 'todas') ? 'none' : 'flex';
+    }
+
     let baseEventos = [...todosEventos];
     if (filtroResponsavelLista !== 'Todos') {
       baseEventos = baseEventos.filter(ev => (ev.responsavel || 'Casal') === filtroResponsavelLista);
     }
 
-    // Se "Mostrar passados" NÃO estiver marcado, esconde passados E concluídos
-    // Se estiver marcado, mostra tudo (passados e concluídos) no período
     if (!mostrarPassados) {
       baseEventos = baseEventos.filter(ev => !isPassado(ev, hojeISO) && !ev.concluido);
     }
