@@ -19,11 +19,17 @@
   .calc-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
   .calc-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
   .calc-row input.desc { flex: 2; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem; }
-  .calc-row input.val { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem; max-width: 100px; }
+  .calc-row input.val { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem; max-width: 130px; text-align: right; }
   .btn-remove-calc { background: #fee2e2; color: #dc2626; border: none; width: 32px; height: 32px; border-radius: 4px; cursor: pointer; font-weight: bold; display: flex; align-items: center; justify-content: center; }
   .btn-add-calc { background: transparent; color: #4f46e5; border: 1px dashed #4f46e5; padding: 6px 10px; border-radius: 4px; font-weight: 600; cursor: pointer; font-size: 0.8rem; width: 100%; transition: background 0.2s; }
   .btn-add-calc:hover { background: #eef2ff; }
   .calc-total-box { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px solid #cbd5e1; font-weight: bold; font-size: 1.1rem; color: #111827; }
+
+  @media (max-width: 768px) {
+    .calc-row { flex-wrap: wrap; }
+    .calc-row input.desc { flex: 1 1 100%; }
+    .calc-row input.val { flex: 1; max-width: none; }
+  }
 </style>
 </head>
 <body data-page="movimentacoes">
@@ -114,6 +120,25 @@
   let fixos = [];
   let membros = [];
 
+  // ==========================================
+  // MÁSCARA DE MOEDA (mesma da lista de compras)
+  // ==========================================
+  function formatarMoeda(valor) {
+    let v = String(valor).replace(/\D/g, '');
+    if (!v) v = '0';
+    v = (Number(v) / 100).toFixed(2) + '';
+    v = v.replace(".", ",");
+    v = v.replace(/(\d)(\d{3})(\d{3}),/g, "$1.$2.$3,");
+    v = v.replace(/(\d)(\d{3}),/g, "$1.$2,");
+    return 'R$ ' + v;
+  }
+
+  function desformatarMoeda(valor) {
+    if (!valor) return 0;
+    let v = String(valor).replace('R$', '').replace(/\./g, '').replace(',', '.').trim();
+    return parseFloat(v) || 0;
+  }
+
   async function carregarDados() {
     const { data: mems } = await db.from('gestao_casal_membros').select('*').eq('user_id', window.currentUser.id).order('nome');
     membros = mems || [];
@@ -139,7 +164,6 @@
     const lista = document.getElementById('listaFixos');
     const filtro = document.getElementById('filtroPessoa').value;
 
-    // Filtra os gastos fixos
     const fixosFiltrados = filtro === 'todos' 
       ? fixos 
       : fixos.filter(f => f.responsavel === filtro);
@@ -149,7 +173,7 @@
       return;
     }
 
-    const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const fmt = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
     lista.innerHTML = fixosFiltrados.map(f => {
       const isRec = f.tipo === 'receita';
@@ -182,9 +206,16 @@
   function adicionarLinhaCalcFixo(desc = '', val = '') {
     const div = document.createElement('div');
     div.className = 'calc-row';
+
+    // Se val for número (>0), formata com máscara
+    const valorFormatado = (val !== '' && val !== null && val !== undefined && Number(val) > 0)
+      ? formatarMoeda((Number(val) * 100).toFixed(0))
+      : '';
+
     div.innerHTML = `
       <input type="text" class="desc" placeholder="Descrição (ex: Academia)" value="${desc}">
-      <input type="number" step="0.01" class="val" placeholder="R$ 0,00" value="${val}" oninput="atualizarCalculadoraFixo()">
+      <input type="text" inputmode="numeric" class="val" placeholder="R$ 0,00" value="${valorFormatado}"
+             oninput="this.value = formatarMoeda(this.value); atualizarCalculadoraFixo()">
       <button type="button" class="btn-remove-calc" onclick="this.parentElement.remove(); atualizarCalculadoraFixo()">✕</button>
     `;
     document.getElementById('calcRowsFixo').appendChild(div);
@@ -194,12 +225,12 @@
   function atualizarCalculadoraFixo() {
     let total = 0;
     document.querySelectorAll('#calcRowsFixo .calc-row').forEach(row => {
-      const val = parseFloat(row.querySelector('.val').value) || 0;
+      const val = desformatarMoeda(row.querySelector('.val').value);
       total += val;
     });
     
     document.getElementById('fixoValorTotal').value = total;
-    const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    const fmt = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     document.getElementById('calcTotalDisplayFixo').textContent = fmt(total);
   }
 
@@ -240,7 +271,7 @@
     const subitens = [];
     document.querySelectorAll('#calcRowsFixo .calc-row').forEach(row => {
       const desc = row.querySelector('.desc').value.trim();
-      const val = parseFloat(row.querySelector('.val').value) || 0;
+      const val = desformatarMoeda(row.querySelector('.val').value);
       if (desc && val > 0) subitens.push({ descricao: desc, valor: val });
     });
 

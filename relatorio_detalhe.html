@@ -47,50 +47,27 @@
   .calc-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
   .calc-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
   .calc-row input.desc { flex: 2; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem; }
-  .calc-row input.val { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem; max-width: 100px; }
-  .btn-remove-calc { background: #fee2e2; color: #dc2626; border: none; width: 32px; height: 32px; border-radius: 4px; cursor: pointer; font-weight: bold; display: flex; align-items: center; justify-content: center; }
+  .calc-row input.val { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.85rem; max-width: 130px; text-align: right; }
+  .calc-row .calc-pago-wrap { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .calc-row .calc-pago-wrap input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; accent-color: #16a34a; }
+  .calc-row .calc-pago-wrap label { font-size: 0.72rem; color: #555; cursor: pointer; white-space: nowrap; }
+  .btn-remove-calc { background: #fee2e2; color: #dc2626; border: none; width: 32px; height: 32px; border-radius: 4px; cursor: pointer; font-weight: bold; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .btn-add-calc { background: transparent; color: #4f46e5; border: 1px dashed #4f46e5; padding: 6px 10px; border-radius: 4px; font-weight: 600; cursor: pointer; font-size: 0.8rem; width: 100%; transition: background 0.2s; }
   .btn-add-calc:hover { background: #eef2ff; }
   .calc-total-box { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px solid #cbd5e1; font-weight: bold; font-size: 1.1rem; color: #111827; }
+  .calc-total-box .calc-total-info { font-size: 0.72rem; font-weight: 600; color: #64748b; display: block; }
 
-  /* =========================================
-     CORREÇÃO DE RESPONSIVIDADE (CELULAR)
-     ========================================= */
   @media (max-width: 768px) {
-    .summary-grid {
-      grid-template-columns: 1fr; /* Empilha os cartões de resumo */
-    }
-
-    .filtro-container {
-      flex-direction: column;
-      align-items: flex-start !important;
-      gap: 8px !important;
-    }
-    
-    .filtro-container select {
-      width: 100% !important;
-    }
-
-    .topbar {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 15px;
-    }
-
-    .mov-item {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 10px;
-    }
-    
-    .mov-item-right {
-      width: 100%;
-      justify-content: space-between;
-    }
-
-    .person-card {
-      min-width: 100%; /* Ocupa a tela toda no celular */
-    }
+    .summary-grid { grid-template-columns: 1fr; }
+    .filtro-container { flex-direction: column; align-items: flex-start !important; gap: 8px !important; }
+    .filtro-container select { width: 100% !important; }
+    .topbar { flex-direction: column; align-items: flex-start; gap: 15px; }
+    .mov-item { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .mov-item-right { width: 100%; justify-content: space-between; }
+    .person-card { min-width: 100%; }
+    .calc-row { flex-wrap: wrap; }
+    .calc-row input.desc { flex: 1 1 100%; }
+    .calc-row input.val { flex: 1; max-width: none; }
   }
 </style>
 </head>
@@ -111,7 +88,6 @@
       </div>
     </div>
 
-    <!-- FILTRO POR PESSOA -->
     <div class="filtro-container" style="background: #fff; padding: 15px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 20px; display: flex; align-items: center; gap: 15px;">
       <label style="margin: 0; font-weight: 700; color: #333;">Filtrar por pessoa:</label>
       <select id="filtroPessoa" onchange="renderTudo()" style="width: 250px; padding: 8px; border-radius: 8px; border: 1px solid #ccc; font-weight: 600;">
@@ -138,7 +114,7 @@
 </div>
 
 <div class="modal-overlay" id="modalMovimentacao">
-  <div class="modal-content" style="max-width: 600px;">
+  <div class="modal-content" style="max-width: 620px;">
     <div class="modal-header">
       <h2 id="modalMovTitle">Nova Movimentação</h2>
       <button class="btn-close" onclick="closeModal('modalMovimentacao')">&times;</button>
@@ -160,7 +136,10 @@
             <div id="calcRows"></div>
             <button type="button" class="btn-add-calc" onclick="adicionarLinhaCalc()">+ Adicionar Item</button>
             <div class="calc-total-box">
-              <span>TOTAL CALCULADO:</span>
+              <div>
+                <span>TOTAL CALCULADO:</span>
+                <span class="calc-total-info" id="calcPagoInfo"></span>
+              </div>
               <span id="calcTotalDisplay">R$ 0,00</span>
             </div>
           </div>
@@ -190,6 +169,45 @@
   let relatorioInfo = null;
   let movimentacoes = [];
 
+  /* =========================================================
+     MÁSCARA DE MOEDA — MESMA LÓGICA DA LISTA DE COMPRAS
+     ========================================================= */
+  const fmt = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+  // Máscara de digitação: sempre retorna "R$ 0,00"
+  function formatarMoeda(valor) {
+    let v = String(valor).replace(/\D/g, '');
+    if (!v) v = '0';
+    v = (Number(v) / 100).toFixed(2) + '';
+    v = v.replace(".", ",");
+    v = v.replace(/(\d)(\d{3})(\d{3}),/g, "$1.$2.$3,");
+    v = v.replace(/(\d)(\d{3}),/g, "$1.$2,");
+    return 'R$ ' + v;
+  }
+
+  function desformatarMoeda(valor) {
+    if (!valor) return 0;
+    let v = String(valor).replace('R$', '').replace(/\./g, '').replace(',', '.').trim();
+    return parseFloat(v) || 0;
+  }
+
+  /* =========================================================
+     ORDENAÇÃO CRESCENTE
+     ========================================================= */
+  function ordenarCrescente(lista) {
+    return [...lista].sort((a, b) => {
+      const da = a.data_movimentacao || '';
+      const db = b.data_movimentacao || '';
+      if (da !== db) return da.localeCompare(db);
+      const ca = a.created_at || '';
+      const cb = b.created_at || '';
+      if (ca !== cb) return ca.localeCompare(cb);
+      return Number(a.id) - Number(b.id);
+    });
+  }
+
+  /* ========================================================= */
+
   function getQueryParam(param) {
     const val = new URLSearchParams(window.location.search).get(param);
     if (!val) return null;
@@ -204,7 +222,6 @@
       return;
     }
     
-    // Carrega membros para o select do modal e para o filtro
     const { data: mems } = await db.from('gestao_casal_membros').select('*').eq('user_id', window.currentUser.id).order('nome');
     const selectResp = document.getElementById('movResp');
     const filtroPessoa = document.getElementById('filtroPessoa');
@@ -242,7 +259,7 @@
       btnReabrir.style.display = 'none';
     }
 
-    const { data: movs, error: errMov } = await db.from('gestao_casal_movimentacoes').select('*').eq('relatorio_id', relatorioId).order('created_at', { ascending: false });
+    const { data: movs, error: errMov } = await db.from('gestao_casal_movimentacoes').select('*').eq('relatorio_id', relatorioId);
     if (!errMov) movimentacoes = movs;
 
     renderTudo();
@@ -252,12 +269,12 @@
     const filtro = document.getElementById('filtroPessoa').value;
     const isFechado = relatorioInfo.status === 'fechado';
 
-    // 1. Filtra as movimentações que serão exibidas
-    const movsFiltradas = filtro === 'todos' 
-      ? movimentacoes 
-      : movimentacoes.filter(m => m.responsavel === filtro);
+    const movsFiltradas = ordenarCrescente(
+      filtro === 'todos' 
+        ? movimentacoes 
+        : movimentacoes.filter(m => m.responsavel === filtro)
+    );
 
-    // 2. Recalcula os totais apenas com as movimentações filtradas
     let totalRec = 0, totalDesp = 0;
     const pessoas = {};
 
@@ -283,8 +300,6 @@
       }
     });
 
-    const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-
     document.getElementById('totalReceita').textContent = fmt(totalRec);
     document.getElementById('totalDespesa').textContent = fmt(totalDesp);
     
@@ -293,7 +308,6 @@
     elSaldo.textContent = fmt(saldo);
     elSaldo.parentElement.style.background = saldo >= 0 ? '#16a34a' : '#dc2626';
 
-    // 3. Renderiza o Resumo (apenas das pessoas filtradas)
     const divPessoas = document.getElementById('resumoPessoas');
     divPessoas.innerHTML = Object.keys(pessoas).map(nome => {
       const p = pessoas[nome];
@@ -327,7 +341,6 @@
       `;
     }).join('');
 
-    // 4. Separa as listas para renderizar
     const recs = movsFiltradas.filter(m => m.tipo === 'receita');
     const desps = movsFiltradas.filter(m => m.tipo === 'despesa');
 
@@ -338,7 +351,10 @@
 
     const renderDetalhes = (m) => {
       if (!m.subitens || m.subitens.length === 0) return '';
-      const detalhes = m.subitens.map(s => `${s.descricao} (${fmt(s.valor)})`).join(' • ');
+      const detalhes = m.subitens.map(s => {
+        const pagoTag = s.pago ? '✅' : '⏳';
+        return `${pagoTag} ${s.descricao} (${fmt(s.valor)})`;
+      }).join(' • ');
       return `<span style="display: block; font-size: 0.75rem; color: #888; margin-top: 3px;">📝 ${detalhes}</span>`;
     };
 
@@ -352,7 +368,7 @@
             <div style="margin-top: 3px;">${renderCheckbox(m)}</div>
             <div class="mov-item-left" ${!isFechado ? `onclick="abrirModalMovimentacao('${m.id}')" style="cursor: pointer;"` : ''}>
               <strong>${m.descricao}</strong>
-              <span>${m.responsavel} • ${m.data_movimentacao ? new Date(m.data_movimentacao).toLocaleDateString('pt-BR') : 'S/ Data'}</span>
+              <span>${m.responsavel} • ${m.data_movimentacao ? new Date(m.data_movimentacao + 'T12:00:00').toLocaleDateString('pt-BR') : 'S/ Data'}</span>
               ${renderDetalhes(m)}
             </div>
           </div>
@@ -374,7 +390,7 @@
             <div style="margin-top: 3px;">${renderCheckbox(m)}</div>
             <div class="mov-item-left" ${!isFechado ? `onclick="abrirModalMovimentacao('${m.id}')" style="cursor: pointer;"` : ''}>
               <strong>${m.descricao}</strong>
-              <span>${m.responsavel} • ${m.data_movimentacao ? new Date(m.data_movimentacao).toLocaleDateString('pt-BR') : 'S/ Data'}</span>
+              <span>${m.responsavel} • ${m.data_movimentacao ? new Date(m.data_movimentacao + 'T12:00:00').toLocaleDateString('pt-BR') : 'S/ Data'}</span>
               ${renderDetalhes(m)}
             </div>
           </div>
@@ -401,12 +417,26 @@
     await carregarRelatorio();
   }
 
-  function adicionarLinhaCalc(desc = '', val = '') {
+  /* =========================================================
+     CALCULADORA COM MÁSCARA DE MOEDA + CHECKBOX "PAGO"
+     ========================================================= */
+  function adicionarLinhaCalc(desc = '', val = '', pago = false) {
     const div = document.createElement('div');
     div.className = 'calc-row';
+
+    // val pode vir como número (do banco) ou string. Usa a mesma máscara da lista de compras.
+    const valFormatado = (val !== '' && val !== null && val !== undefined && Number(val) > 0)
+      ? formatarMoeda((Number(val) * 100).toFixed(0))
+      : '';
+
     div.innerHTML = `
       <input type="text" class="desc" placeholder="Descrição" value="${desc}">
-      <input type="number" step="0.01" class="val" placeholder="R$" value="${val}" oninput="atualizarCalculadora()">
+      <input type="text" inputmode="numeric" class="val" placeholder="R$ 0,00" value="${valFormatado}"
+             oninput="this.value = formatarMoeda(this.value); atualizarCalculadora()">
+      <div class="calc-pago-wrap">
+        <input type="checkbox" class="pago" ${pago ? 'checked' : ''} onchange="atualizarCalculadora()">
+        <label>Pago</label>
+      </div>
       <button type="button" class="btn-remove-calc" onclick="this.parentElement.remove(); atualizarCalculadora()">✕</button>
     `;
     document.getElementById('calcRows').appendChild(div);
@@ -415,13 +445,26 @@
 
   function atualizarCalculadora() {
     let total = 0;
+    let totalPago = 0;
+
     document.querySelectorAll('.calc-row').forEach(row => {
-      const val = parseFloat(row.querySelector('.val').value) || 0;
+      const val = desformatarMoeda(row.querySelector('.val').value);
+      const pago = row.querySelector('.pago').checked;
       total += val;
+      if (pago) totalPago += val;
     });
+
     document.getElementById('movValorTotal').value = total;
-    const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     document.getElementById('calcTotalDisplay').textContent = fmt(total);
+
+    const infoEl = document.getElementById('calcPagoInfo');
+    if (infoEl) {
+      if (totalPago > 0) {
+        infoEl.textContent = `— Já pago: ${fmt(totalPago)} • Pendente: ${fmt(total - totalPago)}`;
+      } else {
+        infoEl.textContent = '';
+      }
+    }
   }
 
   function abrirModalMovimentacao(id = null) {
@@ -441,9 +484,9 @@
         document.getElementById('movData').value = m.data_movimentacao || '';
         document.getElementById('movPago').checked = m.pago || false;
         if (m.subitens && m.subitens.length > 0) {
-          m.subitens.forEach(s => adicionarLinhaCalc(s.descricao, s.valor));
+          m.subitens.forEach(s => adicionarLinhaCalc(s.descricao, s.valor, s.pago || false));
         } else {
-          adicionarLinhaCalc('Valor Único', m.valor);
+          adicionarLinhaCalc('Valor Único', m.valor, m.pago || false);
         }
       }
     } else {
@@ -462,14 +505,27 @@
     if(!resp) return alert('Cadastre um membro na aba Membros primeiro.');
 
     const subitens = [];
+    let algumPago = false;
+    let algumPendente = false;
+
     document.querySelectorAll('#calcRows .calc-row').forEach(row => {
       const desc = row.querySelector('.desc').value.trim();
-      const val = parseFloat(row.querySelector('.val').value) || 0;
-      if (desc && val > 0) subitens.push({ descricao: desc, valor: val });
+      const val = desformatarMoeda(row.querySelector('.val').value);
+      const pago = row.querySelector('.pago').checked;
+      if (desc && val > 0) {
+        subitens.push({ descricao: desc, valor: val, pago: pago });
+        if (pago) algumPago = true;
+        else algumPendente = true;
+      }
     });
 
     const valorTotal = parseFloat(document.getElementById('movValorTotal').value) || 0;
     if (valorTotal <= 0) return alert('O valor total precisa ser maior que 0.');
+
+    let pagoGeral = document.getElementById('movPago').checked;
+    if (subitens.length > 0 && !algumPendente && algumPago) {
+      pagoGeral = true;
+    }
 
     const payload = {
       relatorio_id: Number(relatorioId),
@@ -479,7 +535,7 @@
       tipo: document.getElementById('movTipo').value,
       responsavel: resp,
       data_movimentacao: document.getElementById('movData').value || null,
-      pago: document.getElementById('movPago').checked,
+      pago: pagoGeral,
       subitens: subitens
     };
 

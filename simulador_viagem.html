@@ -73,7 +73,7 @@
             
             <div class="form-group">
               <label>Preço do Litro (R$)</label>
-              <input type="number" id="simPreco" step="0.01" min="0.01" placeholder="Ex: 5.80" required oninput="calcularViagem(event)">
+              <input type="text" inputmode="numeric" id="simPreco" placeholder="R$ 0,00" required oninput="this.value = formatarMoeda(this.value); calcularViagem(event)">
             </div>
           </div>
 
@@ -112,6 +112,25 @@
 <script src="app.js"></script>
 <script>
   let veiculosSim = [];
+
+  // ==========================================
+  // MÁSCARA DE MOEDA (mesma da lista de compras)
+  // ==========================================
+  function formatarMoeda(valor) {
+    let v = String(valor).replace(/\D/g, '');
+    if (!v) v = '0';
+    v = (Number(v) / 100).toFixed(2) + '';
+    v = v.replace(".", ",");
+    v = v.replace(/(\d)(\d{3})(\d{3}),/g, "$1.$2.$3,");
+    v = v.replace(/(\d)(\d{3}),/g, "$1.$2,");
+    return 'R$ ' + v;
+  }
+
+  function desformatarMoeda(valor) {
+    if (!valor) return 0;
+    let v = String(valor).replace('R$', '').replace(/\./g, '').replace(',', '.').trim();
+    return parseFloat(v) || 0;
+  }
 
   async function carregarVeiculosSimulador() {
     if (!window.currentUser) return;
@@ -152,7 +171,8 @@
 
     const distancia = parseFloat(document.getElementById('simDistancia').value) || 0;
     const media = parseFloat(document.getElementById('simMedia').value) || 0;
-    const preco = parseFloat(document.getElementById('simPreco').value) || 0;
+    // Lê o preço com desformatarMoeda
+    const preco = desformatarMoeda(document.getElementById('simPreco').value);
 
     const cardResultado = document.getElementById('resultadoCard');
 
@@ -165,7 +185,7 @@
       document.getElementById('resCustoKm').textContent = custoKm.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
       document.getElementById('resCustoTotal').textContent = custoTotal.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
       
-      document.getElementById('resDetalhe').textContent = `${distancia.toLocaleString('pt-BR')} km / ${media} km/L × R$ ${preco.toFixed(2).replace('.', ',')}`;
+      document.getElementById('resDetalhe').textContent = `${distancia.toLocaleString('pt-BR')} km / ${media} km/L × ${preco.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`;
 
       cardResultado.style.display = 'block';
     } else {

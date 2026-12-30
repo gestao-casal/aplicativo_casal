@@ -405,7 +405,7 @@
         
         <div class="field" style="display: flex; gap: 10px;">
           <div style="flex: 1;"><label>Qtd. Pessoas</label><input type="number" id="quantidade_pessoas" min="1" value="1" required></div>
-          <div style="flex: 1;"><label>Valor por Pessoa (R$)</label><input type="number" step="0.01" id="valor_por_pessoa" value="0.00" required></div>
+          <div style="flex: 1;"><label>Valor por Pessoa (R$)</label><input type="text" inputmode="numeric" id="valor_por_pessoa" value="R$ 0,00" required></div>
         </div>
         
         <div class="field"><label>Horário Início</label><input type="time" id="horaInicio" required></div>
@@ -551,6 +551,25 @@
   function getInicioSemana(ref) { const d = new Date(ref); d.setHours(0,0,0,0); d.setDate(d.getDate() - d.getDay()); return d; }
   
   function fmtMoeda(v) { return Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+
+  // ==========================================
+  // MÁSCARA DE MOEDA (mesma da lista de compras)
+  // ==========================================
+  function formatarMoeda(valor) {
+    let v = String(valor).replace(/\D/g, '');
+    if (!v) v = '0';
+    v = (Number(v) / 100).toFixed(2) + '';
+    v = v.replace(".", ",");
+    v = v.replace(/(\d)(\d{3})(\d{3}),/g, "$1.$2.$3,");
+    v = v.replace(/(\d)(\d{3}),/g, "$1.$2,");
+    return 'R$ ' + v;
+  }
+
+  function desformatarMoeda(valor) {
+    if (!valor) return 0;
+    let v = String(valor).replace('R$', '').replace(/\./g, '').replace(',', '.').trim();
+    return parseFloat(v) || 0;
+  }
   
   function calcularValorEvento(ev) {
     const base = (Number(ev.quantidade_pessoas) || 1) * (Number(ev.valor_por_pessoa) || 0);
@@ -862,7 +881,6 @@
     const hojeISO = formatarDataISO(new Date());
     const mostrarPassados = document.getElementById('togglePassados').checked;
 
-    // Sincroniza visibilidade do painel de navegação conforme o filtro
     const periodNav = document.getElementById('periodNavLista');
     if (periodNav) {
       periodNav.style.display = (filtroListaAtual === 'todas') ? 'none' : 'flex';
@@ -963,11 +981,20 @@
     const container = document.getElementById('listaGastosAtracao');
     const div = document.createElement('div');
     div.className = 'gasto-item';
+    // Se valor for numérico (>0), formata com máscara; senão deixa vazio
+    const valorFormatado = (valor !== '' && valor !== null && valor !== undefined && Number(valor) > 0)
+      ? formatarMoeda((Number(valor) * 100).toFixed(0))
+      : '';
     div.innerHTML = `
       <input type="text" placeholder="Descrição" value="${descricao}" class="gasto-desc" style="flex:2;padding:8px;border:1px solid #ccc;border-radius:4px;">
-      <input type="number" step="0.01" placeholder="R$" value="${valor}" class="gasto-val" style="flex:1;width:90px;padding:8px;border:1px solid #ccc;border-radius:4px;">
+      <input type="text" inputmode="numeric" placeholder="R$ 0,00" value="${valorFormatado}" class="gasto-val" style="flex:1;width:110px;padding:8px;border:1px solid #ccc;border-radius:4px;text-align:right;">
       <button type="button" class="btn-remove-gasto" onclick="this.parentElement.remove()" style="background:#ffebee;color:#d32f2f;border:none;width:36px;border-radius:4px;cursor:pointer;">✕</button>
     `;
+    // Aplica máscara ao digitar no campo de valor
+    const valInput = div.querySelector('.gasto-val');
+    valInput.addEventListener('input', function() {
+      this.value = formatarMoeda(this.value);
+    });
     container.appendChild(div);
   }
 
@@ -1012,7 +1039,9 @@
         document.getElementById('endereco').value = ev.endereco || '';
         document.getElementById('observacoes').value = ev.observacoes || '';
         document.getElementById('quantidade_pessoas').value = ev.quantidade_pessoas || 1;
-        document.getElementById('valor_por_pessoa').value = ev.valor_por_pessoa || 0;
+        // Carrega valor por pessoa já formatado com máscara
+        const vp = Number(ev.valor_por_pessoa) || 0;
+        document.getElementById('valor_por_pessoa').value = vp > 0 ? formatarMoeda((vp * 100).toFixed(0)) : 'R$ 0,00';
         document.getElementById('horaInicio').value = ev.hora_inicio.substring(0, 5);
         document.getElementById('responsavelEvento').value = ev.responsavel || 'Casal';
         document.getElementById('dataEventoDisplay').value = ev.data;
@@ -1031,7 +1060,7 @@
       btnExcluir.style.display = 'none';
       btnConcluir.style.display = 'none';
       document.getElementById('quantidade_pessoas').value = 1;
-      document.getElementById('valor_por_pessoa').value = 0;
+      document.getElementById('valor_por_pessoa').value = 'R$ 0,00';
     }
     openModal('modalEvento');
   }
@@ -1044,7 +1073,8 @@
 
     const eventoId = document.getElementById('eventoId').value;
     const qtd = Number(document.getElementById('quantidade_pessoas').value);
-    const valorUnit = Number(document.getElementById('valor_por_pessoa').value);
+    // Lê valor por pessoa com desformatarMoeda
+    const valorUnit = desformatarMoeda(document.getElementById('valor_por_pessoa').value);
     
     let recTipo = document.getElementById('recorrenciaEvento').value;
     const dataInicio = document.getElementById('dataEventoDisplay').value;
@@ -1055,7 +1085,8 @@
     const gastosExtras = [];
     document.querySelectorAll('.gasto-item').forEach(item => {
       const desc = item.querySelector('.gasto-desc').value;
-      const val = Number(item.querySelector('.gasto-val').value);
+      // Lê valor extra com desformatarMoeda
+      const val = desformatarMoeda(item.querySelector('.gasto-val').value);
       if (desc && val > 0) gastosExtras.push({ descricao: desc, valor: val });
     });
 
@@ -1497,6 +1528,16 @@
       if (window.currentUser) { clearInterval(check); initAgendaApp(); }
       if (tentativas > 50) clearInterval(check);
     }, 200);
+  });
+
+  // Aplica máscara de moeda no campo "Valor por Pessoa" do modal de evento
+  document.addEventListener('DOMContentLoaded', () => {
+    const inputVP = document.getElementById('valor_por_pessoa');
+    if (inputVP) {
+      inputVP.addEventListener('input', function() {
+        this.value = formatarMoeda(this.value);
+      });
+    }
   });
 </script>
 </body>

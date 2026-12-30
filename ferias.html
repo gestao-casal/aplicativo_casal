@@ -204,7 +204,7 @@
         <div class="field" style="display: flex; gap: 10px;">
           <div style="flex: 2;">
             <label>Orçamento (Moeda da Viagem)</label>
-            <input type="text" id="orcamentoFerias" placeholder="Ex: 5000,00" oninput="formatarMoedaInput(this)">
+            <input type="text" inputmode="numeric" id="orcamentoFerias" placeholder="R$ 0,00">
           </div>
           <div style="flex: 1;">
             <label>Moeda</label>
@@ -270,7 +270,7 @@
           </div>
           <div style="flex: 1.5;">
             <label>Valor</label>
-            <input type="number" step="0.01" id="valor_pago" value="0.00" required oninput="calcularValorAtracao()">
+            <input type="text" inputmode="numeric" id="valor_pago" value="R$ 0,00" required oninput="calcularValorAtracao()">
           </div>
           <div style="flex: 1.5;">
             <label>Tipo de Pagamento</label>
@@ -287,7 +287,7 @@
 
         <div class="field">
           <label>Desconto Total (R$)</label>
-          <input type="number" step="0.01" id="desconto_evento" value="0.00" placeholder="0.00">
+          <input type="text" inputmode="numeric" id="desconto_evento" value="R$ 0,00" placeholder="R$ 0,00">
         </div>
 
         <div class="field">
@@ -319,7 +319,7 @@
     <div class="modal-body">
       <form id="gastoAvulsoForm">
         <div class="field"><label>Descrição do Gasto</label><input type="text" id="descricaoGastoAvulso" required placeholder="Ex: Passagem..."></div>
-        <div class="field"><label>Valor Total</label><input type="number" step="0.01" id="valorGastoAvulso" value="0.00" required></div>
+        <div class="field"><label>Valor Total</label><input type="text" inputmode="numeric" id="valorGastoAvulso" value="R$ 0,00" required></div>
         <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 15px;">Salvar Gasto</button>
       </form>
     </div>
@@ -389,18 +389,22 @@
     return `${simbolos[moeda] || 'R$'} ${formatado}`;
   }
 
-  function formatarMoedaInput(input) {
-    let v = input.value.replace(/\D/g, '');
-    v = (v / 100).toFixed(2) + '';
+  // ==========================================
+  // MÁSCARA DE MOEDA (mesma da lista de compras)
+  // ==========================================
+  function formatarMoeda(valor) {
+    let v = String(valor).replace(/\D/g, '');
+    if (!v) v = '0';
+    v = (Number(v) / 100).toFixed(2) + '';
     v = v.replace(".", ",");
     v = v.replace(/(\d)(\d{3})(\d{3}),/g, "$1.$2.$3,");
     v = v.replace(/(\d)(\d{3}),/g, "$1.$2,");
-    input.value = v;
+    return 'R$ ' + v;
   }
 
   function desformatarMoeda(valor) {
     if (!valor) return 0;
-    let v = valor.replace(/\./g, '').replace(',', '.').trim();
+    let v = String(valor).replace('R$', '').replace(/\./g, '').replace(',', '.').trim();
     return parseFloat(v) || 0;
   }
 
@@ -518,7 +522,7 @@
     const novoValorStr = prompt("Editar valor:", valorAtual);
     if (novoValorStr === null) return;
 
-    const novoValor = parseFloat(novoValorStr.replace(',', '.'));
+    const novoValor = desformatarMoeda(novoValorStr);
     if (isNaN(novoValor) || novoValor <= 0) return alert("Valor inválido.");
 
     await db.from('gastos_avulsos').update({ descricao: novaDesc, valor: novoValor }).eq('id', id);
@@ -538,7 +542,7 @@
   // ==========================================
   function calcularValorAtracao() {
     const qtd = Number(document.getElementById('quantidade_pessoas').value) || 1;
-    const valorPago = Number(document.getElementById('valor_pago').value) || 0;
+    const valorPago = desformatarMoeda(document.getElementById('valor_pago').value);
     const tipo = document.getElementById('tipo_pagamento').value;
     const display = document.getElementById('displayValorCalculado');
 
@@ -905,7 +909,9 @@
         document.getElementById('horaInicioFerias').value = f.hora_inicio || '05:00';
         document.getElementById('horaFimFerias').value = f.hora_fim || '23:00';
         document.getElementById('moedaFerias').value = f.moeda || 'BRL';
-        if (f.orcamento) document.getElementById('orcamentoFerias').value = Number(f.orcamento).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+        // Carrega orçamento formatado com máscara
+        const orc = Number(f.orcamento) || 0;
+        document.getElementById('orcamentoFerias').value = orc > 0 ? formatarMoeda((orc * 100).toFixed(0)) : '';
       }
     } else {
       document.getElementById('horaInicioFerias').value = '05:00';
@@ -960,11 +966,18 @@
     const container = document.getElementById('listaGastosAtracao');
     const div = document.createElement('div');
     div.className = 'gasto-item';
+    const valorFormatado = (valor !== '' && valor !== null && valor !== undefined && Number(valor) > 0)
+      ? formatarMoeda((Number(valor) * 100).toFixed(0))
+      : '';
     div.innerHTML = `
       <input type="text" placeholder="Descrição" value="${descricao}" class="gasto-desc">
-      <input type="number" step="0.01" placeholder="Valor" value="${valor}" class="gasto-val">
+      <input type="text" inputmode="numeric" placeholder="R$ 0,00" value="${valorFormatado}" class="gasto-val">
       <button type="button" class="btn-remove-gasto" onclick="this.parentElement.remove()">✕</button>
     `;
+    const valInput = div.querySelector('.gasto-val');
+    valInput.addEventListener('input', function() {
+      this.value = formatarMoeda(this.value);
+    });
     container.appendChild(div);
   }
 
@@ -993,9 +1006,13 @@
         document.getElementById('endereco').value = evento.endereco || '';
         document.getElementById('observacoes').value = evento.observacoes || '';
         document.getElementById('quantidade_pessoas').value = evento.quantidade_pessoas || 1;
-        document.getElementById('valor_pago').value = evento.valor_por_pessoa || 0;
+        // Carrega valor por pessoa formatado
+        const vp = Number(evento.valor_por_pessoa) || 0;
+        document.getElementById('valor_pago').value = vp > 0 ? formatarMoeda((vp * 100).toFixed(0)) : 'R$ 0,00';
         document.getElementById('tipo_pagamento').value = 'por_pessoa';
-        document.getElementById('desconto_evento').value = evento.desconto || 0;
+        // Carrega desconto formatado
+        const desc = Number(evento.desconto) || 0;
+        document.getElementById('desconto_evento').value = desc > 0 ? formatarMoeda((desc * 100).toFixed(0)) : 'R$ 0,00';
         document.getElementById('horaInicio').value = evento.hora_inicio;
 
         if (Array.isArray(evento.gastos_extras) && evento.gastos_extras.length > 0) {
@@ -1014,9 +1031,9 @@
       btnExcluir.style.display = 'none';
       btnConcluir.style.display = 'none';
       document.getElementById('quantidade_pessoas').value = 1;
-      document.getElementById('valor_pago').value = 0;
+      document.getElementById('valor_pago').value = 'R$ 0,00';
       document.getElementById('tipo_pagamento').value = 'por_pessoa';
-      document.getElementById('desconto_evento').value = 0;
+      document.getElementById('desconto_evento').value = 'R$ 0,00';
     }
     calcularValorAtracao();
     openModal('modalEvento');
@@ -1028,9 +1045,11 @@
     const feriasId = document.getElementById('eventoFeriasId').value;
 
     const qtd = Number(document.getElementById('quantidade_pessoas').value);
-    let valorPago = Number(document.getElementById('valor_pago').value);
+    // Lê valor pago com desformatarMoeda
+    let valorPago = desformatarMoeda(document.getElementById('valor_pago').value);
     const tipoPagamento = document.getElementById('tipo_pagamento').value;
-    const desconto = Number(document.getElementById('desconto_evento').value) || 0;
+    // Lê desconto com desformatarMoeda
+    const desconto = desformatarMoeda(document.getElementById('desconto_evento').value) || 0;
     const categoriaId = document.getElementById('categoriaEvento').value || null;
 
     let valorUnitario = valorPago;
@@ -1041,7 +1060,8 @@
     const gastosExtras = [];
     document.querySelectorAll('.gasto-item').forEach(item => {
       const desc = item.querySelector('.gasto-desc').value;
-      const val = Number(item.querySelector('.gasto-val').value);
+      // Lê valor extra com desformatarMoeda
+      const val = desformatarMoeda(item.querySelector('.gasto-val').value);
       if (desc && val > 0) gastosExtras.push({ descricao: desc, valor: val });
     });
 
@@ -1097,6 +1117,7 @@
 
   function abrirModalGastoAvulso() {
     document.getElementById('gastoAvulsoForm').reset();
+    document.getElementById('valorGastoAvulso').value = 'R$ 0,00';
     openModal('modalGastoAvulso');
   }
 
@@ -1105,7 +1126,8 @@
     const payload = {
       ferias_id: Number(feriasAtual.id),
       descricao: document.getElementById('descricaoGastoAvulso').value,
-      valor: Number(document.getElementById('valorGastoAvulso').value)
+      // Lê valor com desformatarMoeda
+      valor: desformatarMoeda(document.getElementById('valorGastoAvulso').value)
     };
     await db.from('gastos_avulsos').insert([payload]);
     closeModal('modalGastoAvulso');
@@ -1427,12 +1449,10 @@
         const desconto = Number(ev.desconto || 0);
         const valorTotal = Math.max(valorBase + extras - desconto, 0);
 
-        // Prepara linhas de gastos extras
         const gastosExtrasLista = Array.isArray(ev.gastos_extras)
           ? ev.gastos_extras.filter(g => (Number(g.valor) || 0) > 0)
           : [];
 
-        // Calcula altura: base + endereço + observações + linha de valor base + cada gasto extra + linha desconto
         const obsLinhas = ev.observacoes ? doc.splitTextToSize(ev.observacoes, contentW - 30) : [];
         const qtdLinhasValorBase = (valorBase > 0 || desconto > 0) ? 1 : 0;
         const alturaNecessaria = 14
@@ -1444,24 +1464,20 @@
 
         verificarQuebra(alturaNecessaria + 2);
 
-        // Hora
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(10);
         doc.setTextColor(30, 41, 59);
         const hora = (ev.hora_inicio || '--:--').substring(0, 5);
         doc.text(hora, margin, y + 4);
 
-        // Marcador vertical
         doc.setDrawColor(79, 70, 229);
         doc.setLineWidth(0.8);
         doc.line(margin + 16, y - 1, margin + 16, y + alturaNecessaria - 4);
         doc.setLineWidth(0.2);
 
-        // Círculo do marcador
         doc.setFillColor(79, 70, 229);
         doc.circle(margin + 16, y + 3.5, 1.6, 'F');
 
-        // Nome da atração
         const xTexto = margin + 21;
         doc.setFontSize(10.5);
         doc.setFont('helvetica', 'bold');
@@ -1470,7 +1486,6 @@
 
         let yDetalhe = y + 8;
 
-        // Endereço
         if (ev.endereco) {
           doc.setFontSize(8.5);
           doc.setFont('helvetica', 'normal');
@@ -1479,7 +1494,6 @@
           yDetalhe += 4;
         }
 
-        // Observações
         if (obsLinhas.length > 0) {
           doc.setFontSize(8.5);
           doc.setFont('helvetica', 'italic');
@@ -1488,11 +1502,9 @@
           yDetalhe += obsLinhas.length * 4;
         }
 
-        // ---------- Detalhamento de Valores ----------
         const qtdPessoas = Number(ev.quantidade_pessoas) || 1;
         const valorUnitario = Number(ev.valor_por_pessoa) || 0;
 
-        // Linha do valor base (pessoas x unitário)
         if (valorBase > 0) {
           doc.setFontSize(8.5);
           doc.setFont('helvetica', 'normal');
@@ -1504,7 +1516,6 @@
           yDetalhe += 4;
         }
 
-        // Cada gasto extra em sua própria linha
         gastosExtrasLista.forEach(g => {
           doc.setFontSize(8.5);
           doc.setFont('helvetica', 'normal');
@@ -1516,7 +1527,6 @@
           yDetalhe += 4;
         });
 
-        // Desconto
         if (desconto > 0) {
           doc.setFontSize(8.5);
           doc.setFont('helvetica', 'normal');
@@ -1525,7 +1535,6 @@
           yDetalhe += 4;
         }
 
-        // Total do evento
         doc.setFontSize(9);
         doc.setFont('helvetica', 'bold');
         if (valorTotal > 0) {
@@ -1607,6 +1616,16 @@
         console.error("Timeout: O usuário não foi carregado pelo app.js");
       }
     }, 200);
+
+    // Aplica máscara de moeda nos campos de valor
+    ['orcamentoFerias', 'valor_pago', 'desconto_evento', 'valorGastoAvulso'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('input', function() {
+          this.value = formatarMoeda(this.value);
+        });
+      }
+    });
   });
 </script>
 </body>
